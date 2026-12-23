@@ -442,7 +442,10 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         var rule = new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
         if (await ConfirmAndExecuteAsync(plan, "utilities.rename-title") is { Executed: true })
         {
-            RenamedBy(folder, rule, create: true).UnionWith(rows.Where(p => p.Changes).Select(p => p.NewName).Where(n => S.FileSystem.Probe(folder + "\\" + n) is not null));
+            // Which new names are really on disk: one check per file, so off the window's thread (NAS, USB disks).
+            var renamed = rows.Where(p => p.Changes).Select(p => p.NewName).ToList();
+            var present = await OffUiAsync("utilities.rename-remember", () => renamed.Where(n => S.FileSystem.Probe(folder + "\\" + n) is not null).ToList(), TimeSpan.FromMinutes(2));
+            RenamedBy(folder, rule, create: true).UnionWith(present.Value ?? []);
             RenamePreview.Clear();
         }
     }

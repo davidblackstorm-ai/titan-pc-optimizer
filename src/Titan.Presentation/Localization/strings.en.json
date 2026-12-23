@@ -1095,5 +1095,17 @@
  "history.not-undoable": "Cannot be undone from here",
  "history.what-restore": "Restore from quarantine",
  "plugins.state-protected": "Protected",
- "plugins.summary-one-folder": "{0} plugins: {1} VST3, {2} VST2, {3} CLAP, in 1 folder"
+ "plugins.summary-one-folder": "{0} plugins: {1} VST3, {2} VST2, {3} CLAP, in 1 folder",
+ "service.status.running": "Running",
+ "service.status.stopped": "Stopped",
+ "service.status.paused": "Paused",
+ "service.status.startpending": "Starting",
+ "service.status.stoppending": "Stopping",
+ "service.status.pausepending": "Pausing",
+ "service.status.continuepending": "Resuming",
+ "service.start.automatic": "Automatic",
+ "service.start.manual": "Manual",
+ "service.start.disabled": "Disabled",
+ "service.start.boot": "At system boot",
+ "service.start.system": "System"
 }

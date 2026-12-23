@@ -150,3 +150,16 @@ public sealed class AllChoiceConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>A word Windows gives in English, shown translated: the binding gives the text key, the parameter the raw word as a fallback.</summary>
+public sealed class KeyTextConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        var key = values.Length > 0 ? values[0] as string : null;
+        var raw = values.Length > 1 ? values[1]?.ToString() ?? string.Empty : string.Empty;
+        return key is not null && Loc.Has(Loc.Instance.Language, key) ? Loc.T(key) : raw;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => [];
+}

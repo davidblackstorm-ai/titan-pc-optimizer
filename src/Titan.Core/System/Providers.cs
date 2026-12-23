@@ -25,7 +25,14 @@ public interface IProcessProvider
     IReadOnlyList<ProcessEntry> List();
 }
 
-public sealed record ServiceEntry(string Name, string DisplayName, string Status, string StartType);
+public sealed record ServiceEntry(string Name, string DisplayName, string Status, string StartType)
+{
+    /// <summary>Key of the translated text for <see cref="Status"/> (Windows gives English words such as «Running»).</summary>
+    public string StatusKey => "service.status." + Status.ToLowerInvariant();
+
+    /// <summary>Key of the translated text for <see cref="StartType"/> («Automatic», «Manual», «Disabled»…).</summary>
+    public string StartKey => "service.start." + StartType.ToLowerInvariant();
+}
 
 public interface IServiceInventory
 {

@@ -86,6 +86,7 @@
   <l:DateConverter x:Key="Date" />
   <l:VisibleConverter x:Key="Visible" />
   <l:AllChoiceConverter x:Key="AllChoiceText" />
+  <l:KeyTextConverter x:Key="KeyText" />
   <!-- Filter lists: the «every value» entry is stored as «*» and shown as «Tutti» / «All». -->
   <DataTemplate x:Key="AllChoice">
     <TextBlock Text="{Binding Converter={StaticResource AllChoiceText}}" />
@@ -533,7 +534,7 @@
               <DataGridTextColumn Header="{l:Tr performance.col-command}" Binding="{Binding Item.Command}" Width="3*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr startup.col-signature}" Binding="{Binding SignatureText}" Width="1.5*" MinWidth="110" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr startup.toggle}" Binding="{Binding ScopeText}" Width="1.5*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
-              <DataGridTextColumn Header="{l:Tr performance.col-state}" Binding="{Binding StateText}" Width="Auto" />
+              <DataGridTextColumn Header="{l:Tr performance.col-state}" Binding="{Binding StateText}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTemplateColumn Header="{l:Tr ui.col-action}" Width="1.5*" MinWidth="130">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
@@ -586,8 +587,16 @@
           <DataGrid l:GridFilter.Text="{Binding Text, ElementName=ServicesFilter}" ItemsSource="{Binding Services}" AutomationProperties.Name="{l:Tr performance.services}" MaxHeight="300">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{l:Tr performance.col-name}" Binding="{Binding DisplayName}" Width="3*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
-              <DataGridTextColumn Header="{l:Tr performance.col-state}" Binding="{Binding Status}" Width="Auto" />
-              <DataGridTextColumn Header="{l:Tr performance.col-start}" Binding="{Binding StartType}" Width="Auto" />
+              <DataGridTextColumn Header="{l:Tr performance.col-state}" Width="1.2*" MinWidth="110" ElementStyle="{StaticResource Cell.Wrap}">
+                <DataGridTextColumn.Binding>
+                  <MultiBinding Converter="{StaticResource KeyText}"><Binding Path="StatusKey" /><Binding Path="Status" /></MultiBinding>
+                </DataGridTextColumn.Binding>
+              </DataGridTextColumn>
+              <DataGridTextColumn Header="{l:Tr performance.col-start}" Width="1.2*" MinWidth="110" ElementStyle="{StaticResource Cell.Wrap}">
+                <DataGridTextColumn.Binding>
+                  <MultiBinding Converter="{StaticResource KeyText}"><Binding Path="StartKey" /><Binding Path="StartType" /></MultiBinding>
+                </DataGridTextColumn.Binding>
+              </DataGridTextColumn>
             </DataGrid.Columns>
           </DataGrid>
           <TextBlock Text="{l:Tr list.empty}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8" Visibility="{Binding Services.Count, Converter={StaticResource Visible}, ConverterParameter=invert}" />

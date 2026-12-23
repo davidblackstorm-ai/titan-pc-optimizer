@@ -255,3 +255,49 @@ public sealed class Review68Tests
         Assert.DoesNotContain(h.Rows, r => r.UndoText == Loc.T("history.not-reversible"));
     });
 }
+
+public sealed class Review69Tests
+{
+    [Fact]
+    public Task After_a_batch_rename_no_file_is_checked_on_the_window_thread() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var s = DemoServices.Create(new ScriptedDialogService { Answer = true }, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        const string dir = @"C:\Users\Demo\Pictures\Molte";
+        for (var i = 0; i < 300; i++)
+        {
+            fs.AddFile(dir + @"\IMG_" + i + ".jpg", 10);
+        }
+
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameFind = "IMG_";
+        u.RenameReplace = "Roma_";
+        await u.PreviewRename();
+        var ui = Environment.CurrentManagedThreadId;
+        var onUi = 0;
+        fs.OnProbe = _ => { if (Environment.CurrentManagedThreadId == ui) Interlocked.Increment(ref onUi); };
+        await u.ApplyRename();
+        fs.OnProbe = null;
+        Assert.True(fs.Exists(dir + @"\Roma_7.jpg"));
+        Assert.Equal(0, onUi);
+    });
+
+    [Theory]
+    [InlineData("it")]
+    [InlineData("en")]
+    public void Every_service_word_of_Windows_has_a_translation(string lang)
+    {
+        // The names of ServiceControllerStatus and ServiceStartMode, as Windows gives them.
+        foreach (var st in new[] { "Running", "Stopped", "Paused", "StartPending", "StopPending", "PausePending", "ContinuePending" })
+        {
+            Assert.True(Loc.Has(lang, new VoltMachyne.Titan.Core.SystemInfo.ServiceEntry("x", "x", st, "Manual").StatusKey), st);
+        }
+
+        foreach (var m in new[] { "Automatic", "Manual", "Disabled", "Boot", "System" })
+        {
+            Assert.True(Loc.Has(lang, new VoltMachyne.Titan.Core.SystemInfo.ServiceEntry("x", "x", "Running", m).StartKey), m);
+        }
+    }
+}
