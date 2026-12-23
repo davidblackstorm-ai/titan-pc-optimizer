@@ -1,9 +1,9 @@
 {
   "theme": "light",
-  "texts": 3536,
+  "texts": 3496,
   "smallestFontPx": 12,
   "smallestText": "POWERED BY VOLT MACHYNE",
-  "lowestContrast": 5.52,
-  "lowestContrastText": "Dettagli: tabella completa, anteprima, regole",
+  "lowestContrast": 5.3,
+  "lowestContrastText": "Protetto (predefinito)",
   "defects": []
 }
