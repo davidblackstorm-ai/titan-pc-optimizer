@@ -71,7 +71,9 @@ $sj = Get-Content "$Out\smoke-101.json" -Raw -ErrorAction SilentlyContinue | Con
 Check 'smoke-101-ok' ($sp.ExitCode -eq 0 -and $sj.ok) "exit=$($sp.ExitCode) simple=$($sj.simpleMode) modify=$($sj.modificationsAllowed) startupMs=$($sj.startupMs) ws=$($sj.workingSetMb)"
 
 # ---- privacy: personal e-mail addresses or real user folders inside the installed files (ASCII and UTF-16)
-$pat = '[A-Za-z0-9._%+-]{2,}@(gmail|googlemail|hotmail|outlook|live|yahoo|libero|icloud|tiscali|alice|virgilio)\.[a-z]{2,3}|[A-Za-z]:\\Users\\(?!runneradmin\b|Public\b|Default\b|mario\b|luigi\b|Demo\b|\.\.\.|<)[A-Za-z0-9._ -]{2,}'
+# The allowlisted demo names end where a path character ends (not at \b): in a .NET string heap the next string's
+# length byte, read as UTF-16, is a letter-like character glued to «Demo», which \b would not count as an end.
+$pat = '[A-Za-z0-9._%+-]{2,}@(gmail|googlemail|hotmail|outlook|live|yahoo|libero|icloud|tiscali|alice|virgilio)\.[a-z]{2,3}|[A-Za-z]:\\Users\\(?!(runneradmin|Public|Default|mario|luigi|Demo)(?![A-Za-z0-9._-])|\.\.\.|<)[A-Za-z0-9._ -]{2,}'
 $hits = @{}
 $allowed = 0
 # The installing user's own profile, long and 8.3 short form (see the allowlist below).
