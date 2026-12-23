@@ -1,0 +1,9 @@
+Name                               Id                           Version      Available    Source
+-----------------------------------------------------------------------------------------------
+微信                               Tencent.WeChat               3.9.12       3.9.12.51    winget
+ＦＵＬＬ Width Tool                Example.FullWidth            1.0          1.1          winget
+🎵 Music Tagger                    Example.MusicTagger          2.0          2.1          winget
+VLC media player                   VideoLAN.VLC                 3.0.20       3.0.21       winget
+⚡ Booster                         Example.Booster              1.0          1.1          winget
+𝕄𝕦𝕤𝕚𝕔𝕒𝕝 Studio                     Example.Musical              1.0          1.1          winget
+6 upgrades available.

@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net8.0": {
+      "CommunityToolkit.Mvvm": {
+        "type": "Direct",
+        "requested": "[8.2.2, )",
+        "resolved": "8.2.2",
+        "contentHash": "r0g0k9tGYdrnz8R7T3x5UiokDffeevzK/2P/9SBL6fqLgN8B157MIi/bVUWI1KAz6ZorZrK9AdABCWUeXZZsvA=="
+      },
+      "VoltMachyne.Titan.Core": {
+        "type": "Project"
+      }
+    },
+    "net8.0/win-arm64": {},
+    "net8.0/win-x64": {},
+    "net8.0/win-x86": {}
+  }
+}

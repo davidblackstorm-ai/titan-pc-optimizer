@@ -1,0 +1,135 @@
+# Windows-only work (2x minutes): real providers, WPF build, UI/DPI tests, installer.
+# Runs only when Windows-specific files change, or on demand before delivery.
+name: ci-windows
+on:
+  push:
+    branches: [ main, 'claude/**' ]
+    paths:
+      - 'src/Titan.Core/**'
+      - 'src/Titan.Platform.Windows/**'
+      - 'src/Titan.App/**'
+      - 'src/Titan.Presentation/**'
+      - 'assets/**'
+      - 'tests/Titan.Platform.Windows.Tests/**'
+      - 'tests/Titan.App.UiTests/**'
+      - 'tests/Titan.Audit.Windows.Tests/**'
+      - 'tests/audit/**'
+      - 'installer/**'
+      - 'ci/windows/**'
+      - '.github/workflows/ci-windows.yml'
+  workflow_dispatch:
+    inputs:
+      installer:
+        description: 'Build and test the installer'
+        type: boolean
+        default: false
+      perf:
+        description: 'Performance probe on a simulated weak PC (2 cores, 1 GB); soak seconds below'
+        type: boolean
+        default: false
+      tray:
+        description: 'Notification-area mode with the real app (X hides, 2 min hidden CPU, exit)'
+        type: boolean
+        default: false
+      soak:
+        description: 'Soak test length in seconds (0 = none)'
+        type: number
+        default: 0
+concurrency:
+  group: ci-windows-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TITAN_ARTIFACTS: ${{ github.workspace }}\artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Audit fixtures (tiny VHD, network share)
+        shell: pwsh
+        run: ./ci/windows/audit-fixtures.ps1
+      - name: Build and test (Windows)
+        id: build
+        shell: pwsh
+        run: ./ci/windows/build-test.ps1
+      - name: Notification-area mode (real app)
+        if: github.event_name == 'workflow_dispatch' && (inputs.tray || inputs.perf)
+        shell: pwsh
+        run: ./ci/windows/tray.ps1
+      - name: Performance on a simulated weak PC
+        if: github.event_name == 'workflow_dispatch' && inputs.perf
+        shell: pwsh
+        run: ./ci/windows/perf.ps1 -SoakSeconds ${{ inputs.soak }}
+      - name: Installer build and install/upgrade/uninstall test
+        id: installer
+        # Also after a failed performance step (the job still fails), so one run checks everything; never after a failed build.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.installer }}
+        shell: pwsh
+        run: ./ci/windows/installer.ps1
+      - name: Installer wizard screenshots (every page, IT/EN) and cut-text check
+        # Also after a failed performance step (the job still fails), so one run checks everything; never after a failed build.
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.installer }}
+        shell: pwsh
+        run: ./ci/windows/installer-shots.ps1
+      - name: Audit installer edge cases (open app, custom folder, reinstall, all users)
+        # Also after a failed performance step (the job still fails), so one run checks everything; never after a failed build.
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.installer }}
+        shell: pwsh
+        run: ./tests/audit/installer-edge.ps1 -Setup out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe -Out artifacts/installer-edge
+      - uses: actions/upload-artifact@v4
+        # Also after a failed performance step (the job still fails), so one run checks everything; never after a failed build.
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.installer }}
+        with:
+          name: installer
+          path: |
+            out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe
+            out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe.sha256
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-results
+          path: |
+            artifacts/
+            !artifacts/publish/
+          retention-days: 7
+  # Native ARM64 Windows (Windows 11 on ARM). GitHub offers this runner only to public repositories, so it is skipped
+  # while the repository is private; the ARM64 build is still cross-compiled and checked (PE machine type) above.
+  arm64:
+    if: ${{ !github.event.repository.private && github.event_name == 'workflow_dispatch' && inputs.installer }}
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TITAN_ARTIFACTS: ${{ github.workspace }}\artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Logic tests and real start on ARM64
+        shell: pwsh
+        run: |
+          dotnet test tests/Titan.Core.Tests -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'core tests failed on ARM64' }
+          dotnet publish src/Titan.App -c Release -r win-arm64 --self-contained true -o out/publish-arm64
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $p = Start-Process out/publish-arm64/PcOptimizerProTitan.exe -ArgumentList '--smoke-test', 'artifacts/smoke-arm64.json' -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'smoke timeout' }
+          Get-Content artifacts/smoke-arm64.json
+          if ($p.ExitCode -ne 0) { throw "smoke failed ($($p.ExitCode))" }
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'not an ARM64 runner' }

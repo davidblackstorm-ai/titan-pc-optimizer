@@ -1,0 +1,45 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Theme tokens: the ONLY place with colours (ci/check-theme.py fails on any other hard-coded colour). -->
+  <SolidColorBrush x:Key="Brush.Window" Color="#0E0F11" />
+  <SolidColorBrush x:Key="Brush.Panel" Color="#1C1E21" />
+  <SolidColorBrush x:Key="Brush.PanelAlt" Color="#25282C" />
+  <SolidColorBrush x:Key="Brush.Hover" Color="#282B30" />
+  <SolidColorBrush x:Key="Brush.Border" Color="#2A2E34" />
+  <SolidColorBrush x:Key="Brush.Line" Color="#22262B" />
+  <SolidColorBrush x:Key="Brush.Text" Color="#F2F3F5" />
+  <SolidColorBrush x:Key="Brush.TextMuted" Color="#BCC2CB" />
+  <SolidColorBrush x:Key="Brush.TextDisabled" Color="#959CA5" />
+  <SolidColorBrush x:Key="Brush.Accent" Color="#FF7A1A" />
+  <!-- Text and marker on a selected or highlighted row/item (high contrast: system highlight text). -->
+  <SolidColorBrush x:Key="Brush.SelectionText" Color="#F2F3F5" />
+  <!-- Edge of a selected or highlighted item: none here (the background shows it); the system highlight in high contrast. -->
+  <SolidColorBrush x:Key="Brush.SelectionEdge" Color="Transparent" />
+  <SolidColorBrush x:Key="Brush.SelectionMark" Color="#FF7A1A" />
+  <SolidColorBrush x:Key="Brush.AccentText" Color="#141517" />
+  <SolidColorBrush x:Key="Brush.AccentSoft" Color="#3A2614" />
+  <SolidColorBrush x:Key="Brush.Safe" Color="#3DD68C" />
+  <SolidColorBrush x:Key="Brush.Warning" Color="#FFC53D" />
+  <SolidColorBrush x:Key="Brush.Danger" Color="#FF5C5C" />
+  <SolidColorBrush x:Key="Brush.Selection" Color="#3A2A1C" />
+  <SolidColorBrush x:Key="Brush.Focus" Color="#FF7A1A" />
+  <SolidColorBrush x:Key="Brush.DemoBanner" Color="#4A3010" />
+  <SolidColorBrush x:Key="Brush.Popup" Color="#202327" />
+  <SolidColorBrush x:Key="Brush.AccentHi" Color="#FFA057" />
+  <!-- Main button: orange gradient (both ends meet the text contrast rule). -->
+  <LinearGradientBrush x:Key="Brush.AccentGradient" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Offset="0" Color="#FFA057" />
+    <GradientStop Offset="1" Color="#FF7A1A" />
+  </LinearGradientBrush>
+  <!-- Card hover: a soft orange edge glow (taken away on weak PCs and with motion off). -->
+  <DropShadowEffect x:Key="Effect.CardGlow.Theme" Color="#FF7A1A" BlurRadius="14" ShadowDepth="0" Opacity="0.35" RenderingBias="Performance" />
+  <!-- Disk map: one shade per folder (text keeps >= 4.5:1 on each). -->
+  <SolidColorBrush x:Key="Brush.Map1" Color="#4A2A12" />
+  <SolidColorBrush x:Key="Brush.Map2" Color="#173B4A" />
+  <SolidColorBrush x:Key="Brush.Map3" Color="#2C2A55" />
+  <SolidColorBrush x:Key="Brush.Map4" Color="#43263D" />
+  <SolidColorBrush x:Key="Brush.Map5" Color="#1D4030" />
+  <SolidColorBrush x:Key="Brush.Map6" Color="#4A3B14" />
+  <SolidColorBrush x:Key="Brush.Map7" Color="#3A2F2A" />
+  <SolidColorBrush x:Key="Brush.Map8" Color="#20364F" />
+</ResourceDictionary>

@@ -1,0 +1,198 @@
+# Independent adversarial audit of release v1.0.0 (branch audit/v1.0.0). Manual or on push to the audit branch.
+# Budget: one Linux job + one Windows job (Windows minutes count 2x). No matrix. NuGet cached.
+# Everything runs on disposable GitHub runners, never on the user's PC.
+name: audit
+on:
+  push:
+    branches: [ 'audit/**' ]
+    paths:
+      - 'tests/Titan.Audit.*/**'
+      - 'tests/audit/**'
+      - '.github/workflows/audit.yml'
+  workflow_dispatch:
+    inputs:
+      probe_only:
+        description: 'Only the 2-core real-input probe on the released v1.0.1'
+        type: boolean
+        default: false
+      candidate:
+        description: 'Audit a CANDIDATE setup built from this branch instead of the released v1.0.1 (no release is made)'
+        type: boolean
+        default: false
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+jobs:
+  linux:
+    if: ${{ !inputs.probe_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Existing suites (claimed 183 Core + 15 Presentation)
+        run: |
+          for p in Titan.Core.Tests Titan.Presentation.Tests; do
+            dotnet test tests/$p -c Release --logger "trx;LogFileName=$p.trx" --results-directory artifacts | tee -a artifacts-summary.txt
+          done
+      - name: Audit tests (Linux-neutral logic)
+        id: audit
+        continue-on-error: true
+        run: dotnet test tests/Titan.Audit.Core.Tests -c Release --logger "trx;LogFileName=audit-core.trx" --logger "console;verbosity=normal" --results-directory artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-linux
+          path: artifacts/
+          retention-days: 30
+      - name: Fail if audit found defects
+        if: steps.audit.outcome != 'success'
+        run: |
+          echo "::error::Audit tests failed - confirmed defects, see docs/AUDIT.md"
+          exit 1
+
+  windows:
+    # Audit of the RELEASED v1.0.1 (and the 1.0.0 it upgrades from). Source of the audit tests: this branch (= main b6a6b9e + tests).
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}\artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Download the RELEASED setups v1.0.1 and v1.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          if ('${{ inputs.candidate }}' -ne 'true') { gh release download v1.0.1 --repo $env:GITHUB_REPOSITORY --pattern 'PC_OPTIMIZER_PRO_TITAN_SETUP.exe' --dir rel101 }
+          # The published releases were removed in the project clean-up: without v1.0.0 the upgrade-from-1.0.0 check is reported as SKIPPED.
+          gh release download v1.0.0 --repo $env:GITHUB_REPOSITORY --pattern 'PC_OPTIMIZER_PRO_TITAN_SETUP.exe' --dir rel100; if ($LASTEXITCODE -ne 0) { Write-Host 'SKIP: no published v1.0.0'; $global:LASTEXITCODE = 0 }
+          Get-FileHash rel101\*.exe, rel100\*.exe -ErrorAction SilentlyContinue -Algorithm SHA256 | Format-Table Hash, Path -AutoSize | Out-String -Width 300 | Write-Host
+          [Environment]::OSVersion.VersionString | Write-Host
+      - name: Candidate only - build the setup from this branch (its own install/upgrade/uninstall test included)
+        if: ${{ inputs.candidate }}
+        shell: pwsh
+        env:
+          TITAN_ARTIFACTS: ${{ github.workspace }}\artifacts\candidate-build
+        run: |
+          dotnet publish src\Titan.App -c Release -r win-x64 --self-contained true -o out\publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./ci/windows/installer.ps1
+          New-Item -ItemType Directory -Force rel101 | Out-Null
+          Copy-Item out\installer\PC_OPTIMIZER_PRO_TITAN_SETUP.exe rel101\
+          $v = (Select-String -Path 'Directory.Build.props' -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
+          "CANDIDATE_VERSION=$v" | Add-Content $env:GITHUB_ENV
+          $h = ((Get-Content out\installer\PC_OPTIMIZER_PRO_TITAN_SETUP.exe.sha256 -Raw) -split '\s+')[0]
+          "CANDIDATE_SHA256=$h" | Add-Content $env:GITHUB_ENV
+          Get-FileHash rel101\*.exe -Algorithm SHA256 | Format-Table Hash, Path -AutoSize | Out-String -Width 300 | Write-Host
+      - name: Prepare adversarial fixtures (tiny VHD, network share)
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $vhd = "$env:RUNNER_TEMP\audit.vhdx"
+          "create vdisk file=`"$vhd`" maximum=16 type=fixed`nselect vdisk file=`"$vhd`"`nattach vdisk`ncreate partition primary`nformat fs=ntfs quick label=AUDIT`nassign letter=V" | Set-Content "$env:RUNNER_TEMP\dp.txt" -Encoding ascii
+          diskpart /s "$env:RUNNER_TEMP\dp.txt" | Out-Host
+          if (Test-Path 'V:\') { "TITAN_AUDIT_VHD=V:" | Add-Content $env:GITHUB_ENV }
+          New-Item -ItemType Directory -Force C:\titanaudit\dir | Out-Null
+          'network file' | Set-Content C:\titanaudit\dir\net.txt
+          New-SmbShare -Name titanaudit -Path C:\titanaudit -FullAccess Everyone | Out-Null
+          net use N: \\localhost\titanaudit /persistent:no
+          if (Test-Path 'N:\dir\net.txt') { "TITAN_AUDIT_NETDRIVE=N:" | Add-Content $env:GITHUB_ENV }
+      - name: Audit tests pass 1 + 2 on real NTFS, against the v1.0.1 code
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: |
+          dotnet test tests\Titan.Audit.Windows.Tests -c Release --logger "trx;LogFileName=audit-windows.trx" --logger "console;verbosity=detailed" --results-directory "$env:OUT\audit"
+          if ($LASTEXITCODE -ne 0) { 'audit-windows FAILED' | Add-Content "$env:OUT\audit-failures.txt" }
+          exit 0
+      - name: Audit test with the Recycle Bin disabled by policy (G1)
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: |
+          reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer /v NoRecycleFiles /t REG_DWORD /d 1 /f | Out-Null
+          $env:TITAN_AUDIT_NORECYCLE = '1'
+          dotnet test tests\Titan.Audit.Windows.Tests -c Release --no-build --filter "FullyQualifiedName~Recycle" --logger "console;verbosity=detailed" --results-directory "$env:OUT\audit"
+          $code = $LASTEXITCODE
+          reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer /v NoRecycleFiles /f | Out-Null
+          if ($code -ne 0) { 'audit-norecycle FAILED' | Add-Content "$env:OUT\audit-failures.txt" }
+          exit 0
+      - name: Pass-2 tests on a simulated weak PC (2 cores, 1 GB)
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: |
+          ./tests/audit/weakpc-tests.ps1 -Out "$env:OUT\weakpc"
+          if ($LASTEXITCODE -ne 0) { 'audit-weakpc FAILED' | Add-Content "$env:OUT\audit-failures.txt" }
+          exit 0
+      - name: Released v1.0.1 - upgrade from 1.0.0, network, real input on 2 cores, tray, uninstall
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: |
+          try { ./tests/audit/v101-release.ps1 -Setup rel101\PC_OPTIMIZER_PRO_TITAN_SETUP.exe -Setup100 rel100\PC_OPTIMIZER_PRO_TITAN_SETUP.exe -Out "$env:OUT\v101" -ExpectedVersion $(if ($env:CANDIDATE_VERSION) { $env:CANDIDATE_VERSION } else { '1.0.1' }) -ExpectedSha256 "$env:CANDIDATE_SHA256" }
+          catch { $_ | Out-String | Add-Content "$env:OUT\audit-failures.txt"; Write-Host $_ }
+          exit 0
+      - name: Released v1.0.1 - installer edge cases
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        run: |
+          try { ./tests/audit/installer-edge.ps1 -Setup rel101\PC_OPTIMIZER_PRO_TITAN_SETUP.exe -Out "$env:OUT\installer-edge" }
+          catch { $_ | Out-String | Add-Content "$env:OUT\audit-failures.txt"; Write-Host $_ }
+          exit 0
+      - name: Released v1.0.1 - wizard screenshots (every page, IT/EN), printed as base64 for the auditor
+        if: ${{ !inputs.probe_only }}
+        shell: pwsh
+        env:
+          TITAN_ARTIFACTS: ${{ github.workspace }}\artifacts
+        run: |
+          try { ./ci/windows/installer-shots.ps1 -Setup (Resolve-Path rel101\PC_OPTIMIZER_PRO_TITAN_SETUP.exe).Path }
+          catch { $_ | Out-String | Add-Content "$env:OUT\audit-failures.txt"; Write-Host $_ }
+          foreach ($f in Get-ChildItem "$env:OUT\installer-screenshots" -Filter *.png -ErrorAction SilentlyContinue) {
+            Write-Host "AUDITPNG-BEGIN $($f.Name)"
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host ("AUDITPNG " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+            Write-Host "AUDITPNG-END $($f.Name)"
+          }
+          exit 0
+      - name: Probe only - real Windows input on 2 cores / 1 GB, released v1.0.1, 3 runs
+        if: ${{ inputs.probe_only }}
+        shell: pwsh
+        run: |
+          try { ./tests/audit/probe-only.ps1 -Setup rel101\PC_OPTIMIZER_PRO_TITAN_SETUP.exe -Out "$env:OUT\probe" }
+          catch { $_ | Out-String | Add-Content "$env:OUT\audit-failures.txt"; Write-Host $_ }
+          exit 0
+      - name: Candidate only - keep the audited setup and its SHA-256 as a run artifact (not a release)
+        if: ${{ inputs.candidate }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-setup
+          path: |
+            out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe
+            out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe.sha256
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-windows-v101
+          path: artifacts/
+          retention-days: 7
+      - name: Verdict
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:OUT\audit-failures.txt") { Get-Content "$env:OUT\audit-failures.txt"; Write-Host '::error::Audit found failures (see docs/AUDIT-v1.0.1.md)'; exit 1 }

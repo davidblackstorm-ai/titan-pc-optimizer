@@ -1,0 +1,167 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using VoltMachyne.Titan.Core.History;
+using VoltMachyne.Titan.Core.Operations;
+using VoltMachyne.Titan.Presentation.Localization;
+using VoltMachyne.Titan.Presentation.Services;
+
+namespace VoltMachyne.Titan.Presentation.ViewModels;
+
+/// <summary>One line of the «Cronologia»: when, what, how many, and whether «Annulla» can put it back.</summary>
+public sealed record HistoryRow(HistoryEntry Entry)
+{
+    public string When => Format.Date(Entry.When);
+
+    public string What => Loc.T("history.module." + Entry.Module) is var t && !t.StartsWith("history.module.", StringComparison.Ordinal) ? t : Entry.Title;
+
+    public string CountText => Loc.F("history.count", Entry.SucceededCount, Entry.Actions.Count);
+
+    public bool CanUndo => Entry.Undo is UndoKind.RestoreFromQuarantine or UndoKind.StartupBack or UndoKind.RenameBack or UndoKind.StudioRevert;
+
+    /// <summary>Why there is no «Annulla» (already undone, nothing changed, not reversible, Recycle Bin), in words.</summary>
+    public string UndoText => Entry.Undone ? Loc.T("history.undone")
+        : Entry.Undo switch
+        {
+            UndoKind.RestoreFromQuarantine => Loc.T("history.undo-restore"),
+            UndoKind.StartupBack => Loc.T("history.undo-startup"),
+            UndoKind.RenameBack => Loc.T("history.undo-rename"),
+            UndoKind.FromRecycleBin => Loc.T("history.from-recycle-bin"),
+            UndoKind.StudioRevert => Loc.T("history.undo-studio"),
+            _ => Entry.SucceededCount == 0 ? Loc.T("history.nothing-changed") : Loc.T("history.not-reversible"),
+        };
+
+    /// <summary>A startup entry is logged as «scope|name»: only the name is shown.</summary>
+    private static string Shown(HistoryAction a) => a.Kind == "SetStartupItemEnabled" && a.Target.Contains('|', StringComparison.Ordinal) ? a.Target[(a.Target.LastIndexOf('|') + 1)..] : a.Target;
+
+    public string Targets => Entry.Undo == UndoKind.StudioRevert || (Entry.Module == "studio" && Entry.Undone) ? Loc.T("history.studio-targets") : string.Join("\n", Entry.Actions.Where(a => a.Succeeded).Take(5).Select(Shown))
+        + (Entry.SucceededCount > 5 ? "\n" + Loc.F("op.and-more", Entry.SucceededCount - 5) : string.Empty);
+}
+
+/// <summary>
+/// «Cronologia»: every change TITAN made, read back from its append-only log, newest first, with «Annulla» where the
+/// change can be put back. The undo is a new operation with its own preview and confirmation, never a silent step.
+/// </summary>
+public sealed partial class HistoryViewModel : PageViewModel
+{
+    public const int MaxLogEntries = 5000;
+
+    public HistoryViewModel(TitanServices services)
+        : base(services, "history")
+    {
+    }
+
+    public ObservableCollection<HistoryRow> Rows { get; } = [];
+
+    public bool IsEmpty => Rows.Count == 0;
+
+    public override Task ActivateAsync() => RefreshAsync();
+
+    [RelayCommand]
+    public async Task RefreshAsync()
+    {
+        var r = await OffUiAsync("history.read", () => HistoryService.Build(S.Audit.ReadRecent(MaxLogEntries)));
+        PerformanceViewModel.Fill(Rows, (r.Value ?? []).Select(e => new HistoryRow(e)));
+        Status = r.Ok ? string.Empty : Format.Reason(r.Code);
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    [RelayCommand]
+    public async Task UndoAsync(HistoryRow? row)
+    {
+        if (row is null || !row.CanUndo)
+        {
+            Status = row?.UndoText ?? string.Empty;
+            return;
+        }
+
+        var e = row.Entry;
+        if (e.Undo == UndoKind.StudioRevert)
+        {
+            if (!S.Dialogs.ConfirmOperation(Loc.T("history.confirm-title"), Loc.T("history.studio-confirm"), Core.Safeguard.RiskLevel.Low, Loc.T("op.confirm-button")))
+            {
+                Status = Loc.T("op.cancelled");
+                return;
+            }
+
+            if (BlockedNow("history", "studio-revert"))
+            {
+                return;
+            }
+
+            var r = (await OffUiAsync("studio.revert", () => Core.Studio.StudioTuning.Revert(S.Power, S.StudioSnapshotFile))).Value;
+            S.Audit.Write("studio", "studio.revert", r?.Ok == true ? "ok" : "failed", detail: r?.Code);
+            Status = Loc.T(r?.Code ?? "studio.power-unreadable");
+            await RefreshAsync();
+            return;
+        }
+
+        OperationPlan plan;
+        string? summary = null;
+        switch (e.Undo)
+        {
+            case UndoKind.RestoreFromQuarantine:
+                // One probe per file (and «keep both» names): built off the window's thread, as on the Cleaner page.
+                var suffix = Loc.T("history.restored-suffix");
+                var built = await OffUiAsync("history.restore-plan", () => HistoryService.PlanRestore(e, S.Quarantine, S.FileSystem, S.Clock.Now, suffix), TimeSpan.FromMinutes(2));
+                if (!built.Ok)
+                {
+                    Status = Format.Reason(built.Code);
+                    return;
+                }
+
+                var (restore, keepBoth) = built.Value;
+                plan = restore;
+                if (plan.Actions.Count == 0)
+                {
+                    Status = Loc.T("history.no-longer-in-quarantine");
+                    return;
+                }
+
+                summary = Loc.F("history.confirm-restore", plan.Actions.Count, Format.Bytes(plan.Actions.Sum(a => a.SizeBytes)))
+                    + "\n\n" + string.Join("\n", plan.Actions.Take(8).Select(a => "• " + a.Target))
+                    + (plan.Actions.Count > 8 ? "\n" + Loc.F("op.and-more", plan.Actions.Count - 8) : string.Empty)
+                    + (keepBoth > 0 ? "\n\n" + Loc.F("history.keep-both", keepBoth) : string.Empty);
+                break;
+            case UndoKind.StartupBack:
+                plan = HistoryService.PlanStartupBack(e, S.Locations.CurrentUserProfile, S.Clock.Now);
+                break;
+            default:
+                var renamed = await OffUiAsync("history.rename-plan", () => HistoryService.PlanRenameBack(e, S.FileSystem, S.Clock.Now), TimeSpan.FromMinutes(2));
+                if (renamed.Value is null)
+                {
+                    Status = Format.Reason(renamed.Code);
+                    return;
+                }
+
+                plan = renamed.Value;
+                break;
+        }
+
+        var report = await ConfirmAndExecuteAsync(plan, "history.confirm-title", summaryOverride: summary);
+        // «Già annullato» only when every step came back: after a partial undo the row keeps «Annulla», and a second undo
+        // plans exactly what is still left (files still in the quarantine, entries still off).
+        if (report is { Executed: true } && report.Outcomes.Count > 0 && report.Outcomes.All(o => o.Status == ActionStatus.Succeeded))
+        {
+            S.Audit.Write("history", HistoryService.UndoneEvent, "ok", target: e.OperationId);
+        }
+
+        string? partly = null;
+        if (report is { Executed: true } && report.Outcomes.Count > 0 && !report.Outcomes.All(o => o.Status == ActionStatus.Succeeded) && report.Outcomes.Any(o => o.Status == ActionStatus.Succeeded))
+        {
+            partly = Loc.F("history.partly-undone", report.Outcomes.Count(o => o.Status == ActionStatus.Succeeded), report.Outcomes.Count(o => o.Status != ActionStatus.Succeeded))
+                + PageViewModel.ReasonsText(report);
+        }
+
+        var said = Status; // what the action said (a refusal, a failure): kept after the list is read again
+        await RefreshAsync();
+        if (partly is not null)
+        {
+            Status = partly; // said after the list is read again (which clears the status line)
+        }
+        else if (string.IsNullOrEmpty(Status))
+        {
+            Status = said;
+        }
+    }
+}

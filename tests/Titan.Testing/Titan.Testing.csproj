@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>VoltMachyne.Titan.Testing</AssemblyName>
+    <RootNamespace>VoltMachyne.Titan.Testing</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Titan.Core\Titan.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>VoltMachyne.Titan.Core</AssemblyName>
+    <RootNamespace>VoltMachyne.Titan.Core</RootNamespace>
+    <!-- Lets the Windows app publish for win-x64 in locked-restore mode. -->
+    <RuntimeIdentifiers>win-x64;win-arm64;win-x86</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Cleaning\cleaner-rules.v1.json" LogicalName="cleaner-rules.v1.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VoltMachyne.Titan.Core.Tests" />
+  </ItemGroup>
+</Project>

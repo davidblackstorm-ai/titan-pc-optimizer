@@ -1,0 +1,11 @@
+﻿PC OPTIMIZER PRO — TITAN EDITION · POWERED BY VOLT MACHYNE
+
+TITAN è un programma Windows autonomo: si apre come le altre applicazioni. Non è un plugin e non si carica dentro la DAW. «Gestione VST» trova e gestisce i plugin già installati.
+
+Software gratuito: nessuna pubblicità, nessun abbonamento, nessun account, nessuna telemetria. L'installazione non aggiunge programmi extra, non installa servizi e non crea associazioni di file. Non avvia nulla all'accensione, a meno che tu non scelga l'opzione «Avvia con Windows» (spenta di default). Un solo installer per PC x64, ARM64 e x86: sceglie da solo la versione giusta.
+
+Prima di ogni modifica l'app mostra un'anteprima e chiede una conferma specifica. Al primo avvio è in Modalità Semplice: analizza e basta.
+
+Questo installer NON è firmato digitalmente: Windows SmartScreen può mostrare un avviso. Verifica l'impronta SHA-256 pubblicata insieme al file prima di installare.
+
+La disinstallazione (Impostazioni di Windows > App) rimuove il programma ma conserva i tuoi dati (impostazioni, registro, quarantena, backup) in %LOCALAPPDATA%\VoltMachyne\TitanEdition.

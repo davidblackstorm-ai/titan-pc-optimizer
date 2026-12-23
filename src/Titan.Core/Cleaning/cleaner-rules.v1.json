@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "rulesVersion": "2026.12.1",
+  "rules": [
+    {
+      "id": "user-temp",
+      "version": 1,
+      "kind": "Files",
+      "category": "temp",
+      "risk": "Low",
+      "defaultSelected": true,
+      "roots": [ "%TEMP%" ],
+      "recursive": true,
+      "minAgeHours": 24,
+      "name": { "it": "File temporanei", "en": "Temporary files" },
+      "description": { "it": "Lasciati dai programmi e non più usati. Restano quelli di oggi e quelli aperti.", "en": "Left behind by programs and no longer used. Today’s files and open files stay." }
+    },
+    {
+      "id": "crash-dumps",
+      "version": 1,
+      "kind": "Files",
+      "category": "dumps",
+      "risk": "Low",
+      "defaultSelected": true,
+      "roots": [ "%LOCALAPPDATA%\\CrashDumps" ],
+      "fileNamePatterns": [ "*.dmp" ],
+      "recursive": false,
+      "minAgeHours": 24,
+      "name": { "it": "File di errore dei programmi", "en": "Program error files" },
+      "description": { "it": "Creati quando un programma si blocca. Servono solo a chi lo sviluppa.", "en": "Created when a program crashes. Only useful to its developers." }
+    },
+    {
+      "id": "wer-user",
+      "version": 1,
+      "kind": "Files",
+      "category": "logs",
+      "risk": "Low",
+      "defaultSelected": true,
+      "roots": [ "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive", "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportQueue" ],
+      "recursive": true,
+      "minAgeHours": 72,
+      "name": { "it": "Rapporti di errore di Windows", "en": "Windows error reports" },
+      "description": { "it": "Rapporti già inviati o vecchi di più di 3 giorni.", "en": "Reports already sent or older than 3 days." }
+    },
+    {
+      "id": "titan-old-logs",
+      "version": 1,
+      "kind": "Files",
+      "category": "logs",
+      "risk": "Safe",
+      "defaultSelected": false,
+      "roots": [ "%TITANDATA%\\logs\\archive" ],
+      "fileNamePatterns": [ "*.jsonl", "*.log" ],
+      "recursive": false,
+      "minAgeHours": 720,
+      "name": { "it": "Vecchi registri di TITAN", "en": "Old TITAN logs" },
+      "description": { "it": "Registri di più di 30 giorni. Quello di oggi resta.", "en": "Logs older than 30 days. Today’s stays." }
+    },
+    {
+      "id": "recycle-bin",
+      "version": 1,
+      "kind": "RecycleBin",
+      "category": "recyclebin",
+      "risk": "Medium",
+      "defaultSelected": false,
+      "name": { "it": "Cestino", "en": "Recycle Bin" },
+      "description": { "it": "Svuotarlo è definitivo: i file non si possono più recuperare. Controlla prima cosa contiene.", "en": "Emptying it is permanent: the files cannot be recovered. Check what it holds first." }
+    },
+    {
+      "id": "browser-data",
+      "version": 1,
+      "kind": "Informational",
+      "category": "browser",
+      "risk": "High",
+      "defaultSelected": false,
+      "name": { "it": "Dati dei browser", "en": "Browser data" },
+      "description": { "it": "Cache, cronologia, cookie e password: TITAN non li tocca mai.", "en": "Cache, history, cookies and passwords: TITAN never touches them." },
+      "notActionableReason": { "it": "Per sicurezza usa la funzione «Cancella dati di navigazione» del tuo browser.", "en": "For safety use your browser’s own \"Clear browsing data\" feature." }
+    },
+    {
+      "id": "windows-disk-cleanup",
+      "version": 1,
+      "kind": "LaunchTool",
+      "category": "windows",
+      "risk": "Low",
+      "defaultSelected": false,
+      "tool": "cleanmgr.exe",
+      "name": { "it": "Pulizia di Windows", "en": "Windows cleanup" },
+      "description": { "it": "Apre lo strumento di Windows: scegli tu cosa togliere.", "en": "Opens the Windows tool: you choose what to remove." }
+    }
+  ]
+}

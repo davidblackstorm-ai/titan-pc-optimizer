@@ -1,0 +1,391 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using VoltMachyne.Titan.Core.Safeguard;
+using VoltMachyne.Titan.Core.SystemInfo;
+using VoltMachyne.Titan.Core.Updates;
+using VoltMachyne.Titan.Core.Utilities;
+using VoltMachyne.Titan.Presentation.Localization;
+using VoltMachyne.Titan.Presentation.Services;
+
+namespace VoltMachyne.Titan.Presentation.ViewModels;
+
+public sealed record PrivacyRow(PrivacySetting Setting)
+{
+    public string Title => Loc.T(Setting.Id);
+
+    public string StateText => Setting.Enabled is null ? Loc.T("state.unknown") : Loc.T(Setting.Enabled.Value ? "state.enabled" : "state.disabled");
+}
+
+public sealed partial class UtilitiesViewModel : PageViewModel
+{
+    public UtilitiesViewModel(TitanServices services)
+        : base(services, "utilities")
+    {
+    }
+
+    // ---- Uninstall -------------------------------------------------------
+    public ObservableCollection<InstalledProgram> Programs { get; } = [];
+
+    [ObservableProperty]
+    private string _programFilter = string.Empty;
+
+    private IReadOnlyList<InstalledProgram> _allPrograms = [];
+
+    partial void OnProgramFilterChanged(string value) => ApplyFilter();
+
+    [RelayCommand]
+    public async Task LoadProgramsAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var r = await S.Sentinel.RunAsync("utilities.programs", _ => Task.Run(() => S.Programs.List()), TimeSpan.FromSeconds(60));
+            _allPrograms = r.Value ?? [];
+            ApplyFilter();
+            Status = r.Ok ? Loc.F("utilities.programs-count", _allPrograms.Count) : Format.Reason(r.Code);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task Uninstall(InstalledProgram? p)
+    {
+        if (p is null)
+        {
+            return;
+        }
+
+        // The program's own uninstaller (its own wizard, its own questions) after TITAN's checks and confirmation:
+        // allowed in Simple mode too. Never elevated by TITAN; never in safe mode.
+        if (!CanModify)
+        {
+            Status = ReadOnlyReason;
+            return;
+        }
+
+        await LaunchOfficialUninstallerAsync(p);
+    }
+
+    private void ApplyFilter() =>
+        PerformanceViewModel.Fill(Programs, _allPrograms.Where(p => string.IsNullOrWhiteSpace(ProgramFilter) || p.Name.Contains(ProgramFilter, StringComparison.CurrentCultureIgnoreCase) || (p.Publisher?.Contains(ProgramFilter, StringComparison.CurrentCultureIgnoreCase) ?? false)));
+
+    // ---- Updates (WinGet) -------------------------------------------------
+    public ObservableCollection<WingetPackage> Upgrades { get; } = [];
+
+    [ObservableProperty]
+    private string _updatesStatus = string.Empty;
+
+    [RelayCommand]
+    public async Task LoadUpgradesAsync()
+    {
+        IsBusy = true;
+        UpdatesStatus = Loc.T("utilities.winget-checking");
+        try
+        {
+            var r = await S.Sentinel.RunAsync("utilities.winget", ct => S.Winget.ListUpgradesAsync(ct), TimeSpan.FromMinutes(3));
+            if (!r.Ok)
+            {
+                UpdatesStatus = Format.Reason(r.Code);
+                return;
+            }
+
+            if (r.Value is null)
+            {
+                UpdatesStatus = Loc.T("utilities.winget-missing");
+                return;
+            }
+
+            PerformanceViewModel.Fill(Upgrades, r.Value);
+            var held = r.Value.Count(WingetSafety.IsAudioCritical);
+            UpdatesStatus = Loc.F("utilities.winget-count", r.Value.Count) + (held > 0 ? " " + Loc.F("winget.held-count", held) : string.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task Upgrade(WingetPackage? p)
+    {
+        if (p is null)
+        {
+            return;
+        }
+
+        if (!CanModify)
+        {
+            UpdatesStatus = ReadOnlyReason;
+            return;
+        }
+
+        if (RefuseExperimental("winget.upgrade", s => UpdatesStatus = s))
+        {
+            return;
+        }
+
+        var cmd = OfficialTools.WingetUpgrade(p.Id);
+        if (cmd is null)
+        {
+            UpdatesStatus = Loc.T("utilities.winget-bad-id");
+            return;
+        }
+
+        // Audio chain (DAW, interface software and drivers, ARC/SoundID): TITAN never updates these itself, at any time.
+        // Their makers ship their own updaters, which know the driver and plugin versions a studio depends on.
+        if (WingetSafety.IsAudioCritical(p))
+        {
+            UpdatesStatus = Loc.F("winget.audio-by-vendor", p.Name);
+            S.Audit.Write("updates", "winget.refused", "audio-chain", target: p.Id);
+            return;
+        }
+
+        var summary = Loc.F("utilities.upgrade-summary", p.Name, p.Version, p.Available, cmd.Display);
+        if (S.Dialogs.ConfirmOperation(Loc.F("utilities.upgrade-title", p.Name), summary, RiskLevel.Low, Loc.T("utilities.upgrade-start")))
+        {
+            if (BlockedNow("updates", p.Id, s => UpdatesStatus = s))
+            {
+                return;
+            }
+
+            var ok = await S.Tools.LaunchOffUiAsync(cmd);
+            S.Audit.Write("updates", "winget.upgrade", ok ? "ok" : "failed", target: p.Id);
+            UpdatesStatus = ok ? Loc.F("op.tool-started", cmd.Display) : Loc.T("op.tool-not-started");
+        }
+    }
+
+    // ---- Checksum ----------------------------------------------------------
+    [ObservableProperty]
+    private string _checksumFile = string.Empty;
+
+    [ObservableProperty]
+    private HashAlgorithmKind _algorithm = HashAlgorithmKind.Sha256;
+
+    [ObservableProperty]
+    private string _expectedHash = string.Empty;
+
+    [ObservableProperty]
+    private string _computedHash = string.Empty;
+
+    [ObservableProperty]
+    private string _checksumResult = string.Empty;
+
+    public IReadOnlyList<HashAlgorithmKind> Algorithms { get; } = Enum.GetValues<HashAlgorithmKind>();
+
+    [RelayCommand]
+    public async Task ComputeChecksumAsync()
+    {
+        var f = S.Dialogs.PickFile(Loc.T("utilities.pick-file"));
+        if (f is null)
+        {
+            return;
+        }
+
+        ChecksumFile = f;
+        IsBusy = true;
+        try
+        {
+            var ct = BeginWork();
+            var algorithm = Algorithm;
+            ComputedHash = await Task.Run(
+                async () =>
+                {
+                    await using var s = S.BackupIo.OpenRead(f);
+                    return await Checksum.ComputeAsync(s, algorithm, null, ct, throttle: S.Governor.ThrottleAsync).ConfigureAwait(false);
+                },
+                ct);
+            ChecksumResult = string.IsNullOrWhiteSpace(ExpectedHash) ? string.Empty : Loc.T(Checksum.Matches(ComputedHash, ExpectedHash) ? "utilities.hash-match" : "utilities.hash-mismatch");
+        }
+        catch (IOException ex)
+        {
+            ChecksumResult = ex.Message;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            ChecksumResult = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            ChecksumResult = Loc.T("op.cancelled");
+        }
+        finally
+        {
+            EndWork();
+            IsBusy = false;
+        }
+    }
+
+    partial void OnExpectedHashChanged(string value) =>
+        ChecksumResult = string.IsNullOrWhiteSpace(value) || string.IsNullOrEmpty(ComputedHash) ? string.Empty : Loc.T(Checksum.Matches(ComputedHash, value) ? "utilities.hash-match" : "utilities.hash-mismatch");
+
+    // ---- Batch rename -----------------------------------------------------
+    [ObservableProperty]
+    private string _renameFolder = string.Empty;
+
+    [ObservableProperty]
+    private string _renameFind = string.Empty;
+
+    [ObservableProperty]
+    private string _renameReplace = string.Empty;
+
+    [ObservableProperty]
+    private string _renamePrefix = string.Empty;
+
+    [ObservableProperty]
+    private string _renameSuffix = string.Empty;
+
+    [ObservableProperty]
+    private bool _renameNumbering;
+
+    public ObservableCollection<RenamePreviewItem> RenamePreview { get; } = [];
+
+    [RelayCommand]
+    public void PickRenameFolder() => RenameFolder = S.Dialogs.PickFolder(Loc.T("utilities.pick-folder")) ?? RenameFolder;
+
+    [RelayCommand]
+    public async Task PreviewRename()
+    {
+        var c = WindowsPath.Canonicalize(RenameFolder);
+        if (!c.Allowed || !S.Policy.CheckProtected(c.CanonicalPath!).Allowed)
+        {
+            Status = Format.Reason(c.Allowed ? ReasonCodes.ProtectedLocation : c.ReasonCode);
+            return;
+        }
+
+        // Listing a folder (slow disk, USB, antivirus) never runs on the window's thread.
+        var rule = new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
+        var folder = c.CanonicalPath!;
+        var preview = await OffUiAsync("utilities.rename-preview", () =>
+        {
+            var names = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false)
+                .Where(e => !e.IsDirectory && !e.IsReparsePoint)
+                .Select(e => WindowsPath.GetFileName(e.Path)).Take(5000).ToList();
+            return BatchRename.Preview(folder, names, rule, inProjectFolder: S.Policy.InFolderOfAProject);
+        }, TimeSpan.FromMinutes(2));
+        if (preview.Value is null)
+        {
+            Status = Format.Reason(preview.Code);
+            return;
+        }
+
+        PerformanceViewModel.Fill(RenamePreview, preview.Value);
+        var problems = RenamePreview.Count(p => p.ProblemCode is not null and not BatchRename.ProtectedFile);
+        var kept = RenamePreview.Count(p => p.ProblemCode == BatchRename.ProtectedFile);
+        Status = (problems == 0 ? Loc.F("utilities.rename-ready", RenamePreview.Count(p => p.Changes)) : Loc.F("utilities.rename-problems", problems))
+            + (kept > 0 ? " " + Loc.F("utilities.rename-protected", kept) : string.Empty);
+    }
+
+    [RelayCommand]
+    public async Task ApplyRename()
+    {
+        var c = WindowsPath.Canonicalize(RenameFolder);
+        if (!c.Allowed || RenamePreview.Count == 0)
+        {
+            return;
+        }
+
+        if (RenamePreview.Any(p => p.ProblemCode is not null and not BatchRename.ProtectedFile))
+        {
+            Status = Loc.T("utilities.rename-fix-first");
+            return;
+        }
+
+        var rows = RenamePreview.ToList();
+        var folder = c.CanonicalPath!;
+        var built = await OffUiAsync("utilities.rename-plan", () => BatchRename.CreatePlan(folder, rows, S.FileSystem, S.Clock.Now), TimeSpan.FromMinutes(2));
+        if (built.Value is not { } plan)
+        {
+            Status = Format.Reason(built.Code);
+            return;
+        }
+
+        if (await ConfirmAndExecuteAsync(plan, "utilities.rename-title") is { Executed: true })
+        {
+            RenamePreview.Clear();
+        }
+    }
+
+    // ---- File locks ----------------------------------------------------------
+    public ObservableCollection<LockingProcess> Lockers { get; } = [];
+
+    [ObservableProperty]
+    private string _lockFile = string.Empty;
+
+    [RelayCommand]
+    public async Task InspectLock()
+    {
+        var f = S.Dialogs.PickFile(Loc.T("utilities.pick-file"));
+        if (f is null)
+        {
+            return;
+        }
+
+        LockFile = f;
+        var r = await OffUiAsync("utilities.locks", () => S.Locks.WhoLocks(f));
+        if (!r.Ok)
+        {
+            Status = Format.Reason(r.Code);
+            return;
+        }
+
+        if (r.Value is null)
+        {
+            Lockers.Clear();
+            Status = Loc.T("utilities.lock-check-failed");
+            return;
+        }
+
+        PerformanceViewModel.Fill(Lockers, r.Value);
+        Status = Lockers.Count == 0 ? Loc.T("utilities.not-locked") : Loc.F("utilities.locked-by", Lockers.Count);
+    }
+
+    // ---- Network ---------------------------------------------------------------
+    public ObservableCollection<NetworkAdapter> Adapters { get; } = [];
+
+    [ObservableProperty]
+    private string _pingText = string.Empty;
+
+    /// <summary>Opening the page only lists the adapters (no traffic). The gateway is pinged only with the «Ping» button.</summary>
+    public async Task LoadAdaptersAsync() =>
+        PerformanceViewModel.Fill(Adapters, (await OffUiAsync("utilities.network", () => S.Network.Adapters())).Value ?? []);
+
+    [RelayCommand]
+    public async Task LoadNetworkAsync()
+    {
+        await LoadAdaptersAsync();
+        var p = (await S.Sentinel.RunAsync("utilities.ping", ct => S.Network.PingGatewayAsync(ct), TimeSpan.FromSeconds(5))).Value;
+        PingText = p is null ? Loc.T("network.no-gateway") : p.Value.RoundTripMs is { } ms ? Loc.F("network.ping-ok", p.Value.Gateway, ms) : Loc.F("network.ping-fail", p.Value.Gateway);
+    }
+
+    // ---- Privacy ---------------------------------------------------------------
+    public ObservableCollection<PrivacyRow> PrivacyRows { get; } = [];
+
+    [RelayCommand]
+    public async Task LoadPrivacy() => PerformanceViewModel.Fill(PrivacyRows, ((await OffUiAsync("utilities.privacy", () => S.Privacy.Read())).Value ?? []).Select(p => new PrivacyRow(p)));
+
+    [RelayCommand]
+    public async Task OpenPrivacySetting(PrivacyRow? row)
+    {
+        if (row is not null && OfficialTools.SettingsPage(row.Setting.SettingsUri) is { } cmd)
+        {
+            await S.Tools.LaunchOffUiAsync(cmd);
+        }
+    }
+
+    public override async Task ActivateAsync()
+    {
+        if (PrivacyRows.Count == 0)
+        {
+            await LoadPrivacy();
+        }
+
+        if (Adapters.Count == 0)
+        {
+            await LoadAdaptersAsync();
+        }
+    }
+}

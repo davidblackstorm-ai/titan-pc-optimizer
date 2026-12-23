@@ -1,0 +1,261 @@
+{
+ "updated": "2026-12-23T18:05:09Z",
+ "status": "run",
+ "statusText": "Il lavoro continua nel repository pubblico davidblackstorm-ai/titan-pc-optimizer (minuti Windows gratuiti illimitati), partito da un’unica commit anonima dopo il controllo privacy (zero risultati). Ora: verifica Windows completa rimasta indietro, poi i giri di revisione. Nessuna release.",
+ "branch": "claude/compassionate-thompson-psimjh",
+ "now": [
+  "Revisione 1.1.0: giri 1–54 corretti (gravi in totale 19, medi 178, tutti risolti). Fine quando due giri consecutivi non trovano difetti gravi o medi su dati, blocchi o stabilità",
+  "Verifica Windows completa nel repository pubblico: in corso. Ultima verifica Windows verde nel repository privato: giro 52",
+  "Dopo la revisione: CI completa su Windows, schermate di tutte le pagine in chiaro e scuro con controllo di leggibilità, installer candidato 1.1.0 come file della run con SHA-256 e audit completo",
+  "Nessuna release e mai il PC dell'utente"
+ ],
+ "jobs": [
+  [
+   "Ambiente remoto (GitHub + cloud)",
+   "Repository privato, sessione cloud, CI Linux e Windows attive",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Analisi, architettura e regole di sicurezza",
+   "WPF .NET 8 scelto e motivato in docs/ARCHITECTURE.md",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Fondamenta e Safeguard X",
+   "Policy, piani, conferma, esecutore, quarantena, audit: test verdi su Linux e su disco reale Windows; usati dall'app vera",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Interfaccia grafica",
+   "Versione 1.0 completa; 1.1.0: nuovo design, temi a token, animazioni adattive, Home guidata; ritocchi grafici richiesti (plugin, mappa del disco, schede): in verifica",
+   240,
+   45,
+   "run"
+  ],
+  [
+   "Panoramica sistema",
+   "Valori reali (CPU, RAM, dischi, rete, OS, uptime, batteria) mostrati dall'app avviata sul runner",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Pulizia intelligente",
+   "1.0 completa; 1.1.0: albero delle categorie, azioni per elemento, Semplice con quarantena (fatto, CI in corso)",
+   90,
+   55,
+   "run"
+  ],
+  [
+   "Prestazioni, avvio e processi",
+   "1.0 completa; 1.1.0: firma, impatto, attività pianificate, disattiva in Semplice (fatto, CI in corso)",
+   90,
+   50,
+   "run"
+  ],
+  [
+   "File e dischi",
+   "1.0 completa; 1.1.0: mappa a riquadri (treemap), duplicati a 3 fasi, regole di selezione: da fare",
+   150,
+   40,
+   "wait"
+  ],
+  [
+   "Diagnostica e System Doctor",
+   "Event Log in sola lettura, System Doctor; SFC/DISM solo su consenso",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Backup e ripristino",
+   "Manifest SHA-256, verifica e ripristino; pagina verificata",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Sicurezza, Studio Mode, utility",
+   "Gestione VST (VST3/VST2/CLAP) verificata in CI (scoperta, dettagli e percorso completo, copia percorso, ordinamento e filtri, copie doppie, esportazione, protezione ARC, rimozione in quarantena e ripristino, rifiuto con DAW aperta); sezione «Per produttori»; Centro sicurezza di Windows 10/11 non verificabile su Server; VOLT Guard disattivato con motivo",
+   0,
+   100,
+   "done"
+  ],
+  [
+   "Test automatici",
+   "1.0: tutti verdi; 1.1.0: 532 logica + 116 presentazione + 122 audit verdi su Linux; test Windows: ultima verifica verde al giro 52, ora fermi per minuti GitHub esauriti; schermate finali in chiaro/scuro: dopo la revisione",
+   120,
+   70,
+   "run"
+  ],
+  [
+   "Installer e consegna",
+   "1.0 verificato; release 1.1.0 solo a fine lavoro, dopo l'audit finale e il via",
+   30,
+   0,
+   "wait"
+  ]
+ ],
+ "ciMinutes": {
+  "linux": 63,
+  "windows": 470
+ },
+ "spec": [
+  [
+   "01",
+   "Azioni su ogni elemento e menu contestuale",
+   70,
+   "run"
+  ],
+  [
+   "02",
+   "Selezione multipla e contatore",
+   85,
+   "run"
+  ],
+  [
+   "03",
+   "Ordinamento, filtro e chip",
+   70,
+   "run"
+  ],
+  [
+   "04",
+   "Servizio esclusioni unico",
+   95,
+   "run"
+  ],
+  [
+   "05",
+   "Lista protetta unica",
+   85,
+   "run"
+  ],
+  [
+   "06",
+   "Cronologia con Annulla",
+   95,
+   "run"
+  ],
+  [
+   "07",
+   "Motivo accanto ai pulsanti disattivati",
+   85,
+   "run"
+  ],
+  [
+   "08",
+   "Token di tema e controllo contrasto",
+   97,
+   "run"
+  ],
+  [
+   "09",
+   "Animazioni adattive",
+   95,
+   "run"
+  ],
+  [
+   "10",
+   "Home guidata Analizza → Risultati → Correggi",
+   80,
+   "run"
+  ],
+  [
+   "11",
+   "Pulizia ad albero",
+   80,
+   "run"
+  ],
+  [
+   "12",
+   "Mappa del disco (treemap)",
+   70,
+   "run"
+  ],
+  [
+   "13",
+   "Duplicati a 3 fasi",
+   70,
+   "run"
+  ],
+  [
+   "14",
+   "Avvio: firma, impatto, attività",
+   55,
+   "run"
+  ],
+  [
+   "15",
+   "Gestione VST: parcheggio e ripristino",
+   90,
+   "run"
+  ],
+  [
+   "16",
+   "Disinstallazione con punto di ripristino",
+   60,
+   "run"
+  ],
+  [
+   "17",
+   "Gestione quarantena",
+   80,
+   "run"
+  ],
+  [
+   "18",
+   "WinGet multiplo",
+   55,
+   "run"
+  ],
+  [
+   "19",
+   "Cronologia problemi 30 giorni",
+   80,
+   "run"
+  ],
+  [
+   "20",
+   "Procedura SFC/DISM",
+   75,
+   "run"
+  ],
+  [
+   "21",
+   "Rinomina con annulla, file bloccati",
+   60,
+   "run"
+  ],
+  [
+   "22",
+   "Salute dei dischi (SMART)",
+   70,
+   "run"
+  ],
+  [
+   "23",
+   "Pannello sicurezza in sola lettura",
+   80,
+   "run"
+  ],
+  [
+   "24",
+   "Studio Mode con istantanea e annulla",
+   80,
+   "run"
+  ],
+  [
+   "25",
+   "Autolimitazione delle risorse",
+   90,
+   "run"
+  ]
+ ]
+}

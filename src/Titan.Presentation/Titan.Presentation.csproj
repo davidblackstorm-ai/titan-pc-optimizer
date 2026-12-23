@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>VoltMachyne.Titan.Presentation</AssemblyName>
+    <RootNamespace>VoltMachyne.Titan.Presentation</RootNamespace>
+    <!-- Lets the Windows app publish for win-x64 in locked-restore mode. -->
+    <RuntimeIdentifiers>win-x64;win-arm64;win-x86</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Titan.Core\Titan.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\strings.it.json" LogicalName="strings.it.json" WithCulture="false" />
+    <EmbeddedResource Include="Localization\strings.en.json" LogicalName="strings.en.json" WithCulture="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VoltMachyne.Titan.Presentation.Tests" />
+  </ItemGroup>
+</Project>

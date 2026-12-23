@@ -1,0 +1,24 @@
+# Manual privacy and secret scan of the WHOLE history (every branch and tag), before the repository may become public.
+# Free tools only, run in their official containers. Read-only: nothing is pushed or changed.
+name: privacy-scan
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/**' ]
+    paths: [ '.github/workflows/privacy-scan.yml' ]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch every branch and tag
+        run: git fetch --force --tags origin '+refs/heads/*:refs/remotes/origin/*'
+      - name: gitleaks (all commits of all refs)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --log-opts="--all" --redact --verbose --exit-code 1
+      - name: trufflehog (all commits of all refs)
+        run: docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:latest git file:///repo --no-update --fail --results=verified,unknown

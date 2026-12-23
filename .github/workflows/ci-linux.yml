@@ -1,0 +1,68 @@
+# Cross-platform logic (Safeguard X policy, rules, parsers, view models) tested on Linux (1x minutes).
+name: ci-linux
+on:
+  push:
+    branches: [ main, 'claude/**' ]
+    paths:
+      - 'src/Titan.Core/**'
+      - 'src/Titan.Presentation/**'
+      - 'tests/Titan.Core.Tests/**'
+      - 'tests/Titan.Presentation.Tests/**'
+      - 'tests/Titan.Audit.Core.Tests/**'
+      - 'tests/Titan.Testing/**'
+      - 'src/Titan.App/**/*.xaml'
+      - 'src/Titan.App/**/*.cs'
+      - 'fixtures/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - 'ci/**'
+      - 'src/**/packages.lock.json'
+      - 'docs/sbom.cdx.json'
+      - 'docs/GUIDA.md'
+      - 'docs/GUIDE.md'
+      - 'README.md'
+      - '.github/workflows/ci-linux.yml'
+  workflow_dispatch:
+concurrency:
+  group: ci-linux-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Test (cross-platform logic)
+        run: bash ci/test-linux.sh
+      - name: Theme tokens, WCAG contrast and no hard-coded colours
+        run: python3 ci/check-theme.py
+      - name: Spelling and wording of every visible text (Hunspell it_IT and en_US)
+        run: |
+          sudo apt-get install -y -q --no-install-recommends hunspell hunspell-it hunspell-en-us > /dev/null
+          python3 ci/spellcheck.py
+      - name: The guides describe only what the app has
+        run: python3 ci/check-guides.py
+      - name: Dependency audit
+        run: bash ci/audit-deps.sh
+      - name: Secret scan
+        run: bash ci/secret-scan.sh
+      - name: SBOM is up to date with the lock files
+        run: python3 ci/sbom.py . | diff -u docs/sbom.cdx.json -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-test-results
+          path: artifacts/
+          retention-days: 14

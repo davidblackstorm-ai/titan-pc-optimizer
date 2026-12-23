@@ -1,0 +1,109 @@
+# Manual delivery: full Windows build + tests + installer test, then a Release of this PRIVATE repository
+# (visible only to people with access to the repository). Never makes anything public.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag della release (es. v1.0.2)'
+        required: true
+        default: 'v1.0.2'
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TITAN_ARTIFACTS: ${{ github.workspace }}\artifacts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Logic tests (Core + Presentation) on Windows
+        shell: pwsh
+        run: |
+          dotnet test tests/Titan.Core.Tests -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/Titan.Presentation.Tests -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/Titan.Audit.Core.Tests -c Release --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Audit fixtures (tiny VHD, network share)
+        shell: pwsh
+        run: ./ci/windows/audit-fixtures.ps1
+      - name: Build and test (Windows)
+        shell: pwsh
+        run: ./ci/windows/build-test.ps1
+      - name: Performance on a simulated weak PC (probe + 10-minute soak)
+        shell: pwsh
+        run: ./ci/windows/perf.ps1 -SoakSeconds 600
+      - name: Installer build and install/upgrade/uninstall test
+        shell: pwsh
+        run: ./ci/windows/installer.ps1
+      - name: Audit installer edge cases (open app, custom folder, reinstall, all users)
+        shell: pwsh
+        run: ./tests/audit/installer-edge.ps1 -Setup out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe -Out artifacts/installer-edge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PC_OPTIMIZER_PRO_TITAN_SETUP
+          path: |
+            out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe
+            out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe.sha256
+          retention-days: 30
+      - name: Create release in this private repository
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $repo = gh api "repos/${{ github.repository }}" --jq .private
+          if ($repo -ne 'true') { throw 'Il repository non è privato: release annullata.' }
+          $exe = 'out/installer/PC_OPTIMIZER_PRO_TITAN_SETUP.exe'
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          $notes = @"
+          PC OPTIMIZER PRO — TITAN EDITION, POWERED BY VOLT MACHYNE — anteprima pubblica
+
+          **Per i produttori musicali: gestione completa dei plugin VST3, VST2 e CLAP — scansiona il PC direttamente dal programma, vedi dove sono installati tutti i plugin e disinstallali in sicurezza (quarantena recuperabile, ARC protetto).**
+
+          **For music producers: complete VST3, VST2 and CLAP plugin management — scan your PC right from the app, see where every plugin is installed and uninstall them safely (recoverable quarantine, ARC protected).**
+
+          TITAN è un programma Windows autonomo, non un plugin: la pagina «Gestione VST» gestisce i plugin già installati.
+          TITAN is a standalone Windows program, not a plugin: the «VST Manager» page manages your installed plugins.
+
+          Novità della 1.0.2: ARC sempre protetto anche senza produttore; spazio richiesto vero nell'installer; guida in inglese; un disco che non risponde non blocca più risorse nell'area di notifica; cartella corretta su Windows 10 ARM. Dettagli: CHANGELOG.md.
+          New in 1.0.2: ARC always protected even without vendor data; real disk space in the installer; English guide; an unresponsive drive no longer ties up resources in the notification area; correct folder on Windows 10 on ARM. Details: CHANGELOG.md.
+
+          Un solo installer per PC x64, ARM64 e x86 (32 bit). Licenza MIT, fornito «così com'è», senza garanzia.
+          One installer for x64, ARM64 and x86 (32-bit) PCs. MIT licence, provided "as is", without warranty.
+          Le funzioni che modificano il sistema e non sono ancora verificate su un PC reale sono marcate «Sperimentale» e restano spente finché non le attivi.
+          Features that change the system and are not yet verified on a real PC are marked "Experimental" and stay off until you turn them on.
+          Problemi: apri una segnalazione nella sezione Issues del repository. / Problems: open an issue in the repository's Issues section.
+
+          File: PC_OPTIMIZER_PRO_TITAN_SETUP.exe
+          SHA-256: $hash
+
+          L'installer NON è firmato digitalmente: Windows SmartScreen può mostrare un avviso.
+          Prima di installare, confronta lo SHA-256 qui sopra con quello del file scaricato.
+          The installer is NOT digitally signed: Windows SmartScreen may show a warning.
+          Before installing, compare the SHA-256 above with the one of the downloaded file.
+
+          Provato in CI solo sui runner Windows Server di GitHub (Windows Server 2025, build 26100), NON su un PC Windows 10/11 client:
+          vedi docs/COMPATIBILITA.md e docs/STATUS.md. Guida: docs/GUIDA.md.
+          Tested in CI only on GitHub's Windows Server runners (Windows Server 2025, build 26100), NOT on a Windows 10/11 client PC.
+          Guide: docs/GUIDE.md.
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          "@
+          $notes = ($notes -split "`n" | ForEach-Object { $_ -replace '^\s{10}', '' }) -join "`n"
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+          gh release create $env:TAG $exe "$exe.sha256" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$env:TAG (anteprima pubblica)" --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

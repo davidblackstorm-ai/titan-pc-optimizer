@@ -1,0 +1,211 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "version": 1,
+ "serialNumber": "urn:uuid:383144f9-4fc1-539d-8094-d01dbcaffedd",
+ "metadata": {
+  "component": {
+   "type": "application",
+   "name": "PC OPTIMIZER PRO - TITAN EDITION",
+   "version": "1.1.0",
+   "supplier": {
+    "name": "VOLT MACHYNE"
+   },
+   "licenses": [
+    {
+     "license": {
+      "id": "MIT"
+     }
+    }
+   ]
+  },
+  "properties": [
+   {
+    "name": "runtime",
+    "value": "Microsoft .NET 8 (Desktop Runtime, self-contained win-x64)"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "library",
+   "name": "CommunityToolkit.Mvvm",
+   "version": "8.2.2",
+   "purl": "pkg:nuget/CommunityToolkit.Mvvm@8.2.2",
+   "bom-ref": "pkg:nuget/CommunityToolkit.Mvvm@8.2.2",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    },
+    {
+     "name": "titan:dependency",
+     "value": "direct"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "af483493db4661dae7cfc47b4f7c79522a240df7de7afccaff63fff5204be9fa8b80df01d79ecc222fdb554588d4a033e99a2b66b2bd01d00109651e5d966cbc"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.CodeDom",
+   "version": "8.0.0",
+   "purl": "pkg:nuget/System.CodeDom@8.0.0",
+   "bom-ref": "pkg:nuget/System.CodeDom@8.0.0",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "5939518cbe8a58832bfe901aab7ad8aa1d13265ce9a2e690fd6d5e7a5b2c1e0b65c07007db98d74e4529853631f4768821fed703aaacff4f9886d2c4411909f9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.Configuration.ConfigurationManager",
+   "version": "8.0.1",
+   "purl": "pkg:nuget/System.Configuration.ConfigurationManager@8.0.1",
+   "bom-ref": "pkg:nuget/System.Configuration.ConfigurationManager@8.0.1",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "80f6053c3ca8856da05cd85d4114a3b66792e85ca62f672b8384ab6a5d70b6f109ec352a1420d60d56db2e86c049bcf17e273c53585011d0bb86683d2c79dc33"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.Diagnostics.EventLog",
+   "version": "8.0.1",
+   "purl": "pkg:nuget/System.Diagnostics.EventLog@8.0.1",
+   "bom-ref": "pkg:nuget/System.Diagnostics.EventLog@8.0.1",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    },
+    {
+     "name": "titan:dependency",
+     "value": "direct"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "9f564fecd3361a49ff3200fcf9e393e4cba5323eb07de40c352d8f8b3beae461c265f8e514c5d5da2ad0950989870036540042e7b3346aeb9d3bcf48bb6b912e"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.Diagnostics.PerformanceCounter",
+   "version": "8.0.1",
+   "purl": "pkg:nuget/System.Diagnostics.PerformanceCounter@8.0.1",
+   "bom-ref": "pkg:nuget/System.Diagnostics.PerformanceCounter@8.0.1",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    },
+    {
+     "name": "titan:dependency",
+     "value": "direct"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "f517c40e212395400379386cf083dd0d54d74a73d14aa8df81340900ba661853ca0b493699b76e7ce5e76fff496782344e49b139fcb7553271ac73894acf1c5e"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.Management",
+   "version": "8.0.0",
+   "purl": "pkg:nuget/System.Management@8.0.0",
+   "bom-ref": "pkg:nuget/System.Management@8.0.0",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    },
+    {
+     "name": "titan:dependency",
+     "value": "direct"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "8eb2b6da2e4b473c5909f19bfad1a691ed951fba04d03bdc0e52751c029853c70f983f179e9513d1b627d86cbdf061211a3b5f6d1fecc4a4d56fe744efbd297c"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.Security.Cryptography.ProtectedData",
+   "version": "8.0.0",
+   "purl": "pkg:nuget/System.Security.Cryptography.ProtectedData@8.0.0",
+   "bom-ref": "pkg:nuget/System.Security.Cryptography.ProtectedData@8.0.0",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "f9350520d576ab689fc976ae417470cb80a2061aaf0c40d9795254eea7f1c9ae1a45838acd506937ee1a731db955c3c1f72c1437a0b49fc76b5a5d75d0f85912"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "System.ServiceProcess.ServiceController",
+   "version": "8.0.1",
+   "purl": "pkg:nuget/System.ServiceProcess.ServiceController@8.0.1",
+   "bom-ref": "pkg:nuget/System.ServiceProcess.ServiceController@8.0.1",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "titan:dependency",
+     "value": "transitive"
+    },
+    {
+     "name": "titan:dependency",
+     "value": "direct"
+    }
+   ],
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "d36234057a35926301830d3713c1eee0aea74eababe30a5075c0d9ae775cccfcd8d9f1281af9629c4df90166f2ccb676876224b0467a6a7e2d56dde18bd8f5a0"
+    }
+   ]
+  }
+ ]
+}
