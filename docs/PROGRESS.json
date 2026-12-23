@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-23T18:19:14Z",
+ "updated": "2026-12-23T18:32:11Z",
  "status": "run",
- "statusText": "Lavoro nel repository pubblico davidblackstorm-ai/titan-pc-optimizer. Prima verifica Windows completa fatta: Windows x64 con installer verde, ARM64 con 3 test da correggere (corretti, in verifica). Revisione: 55 giri, ogni difetto grave o medio corretto. Nessuna release.",
+ "statusText": "Lavoro nel repository pubblico davidblackstorm-ai/titan-pc-optimizer. Verifica Windows completa verde (x64 con installer e ARM64). Revisione: 56 giri, ogni difetto grave o medio corretto con un test. Nessuna release.",
  "branch": "claude/compassionate-thompson-psimjh",
  "now": [
-  "Revisione 1.1.0: giri 1–55 corretti (gravi in totale 19, medi 182, tutti risolti). Fine quando due giri consecutivi non trovano difetti gravi o medi su dati, blocchi o stabilità",
-  "Verifica Windows completa nel repository pubblico: run 51402711810, Windows x64 + installer verde; ARM64: 3 test corretti, nuova verifica in corso",
+  "Revisione 1.1.0: giri 1–56 corretti (gravi in totale 19, medi 185, tutti risolti). Fine quando due giri consecutivi non trovano difetti gravi o medi su dati, blocchi o stabilità",
+  "Ultima verifica Windows completa verde: run 51405076090 (x64 con installer + ARM64, correzioni del giro 55); verifica delle correzioni del giro 56 in corso",
   "Dopo la revisione: CI completa su Windows, schermate di tutte le pagine in chiaro e scuro con controllo di leggibilità, installer candidato 1.1.0 come file della run con SHA-256 e audit completo",
   "Nessuna release e mai il PC dell'utente"
  ],
@@ -89,7 +89,7 @@
   ],
   [
    "Test automatici",
-   "1.1.0: 536 logica + 117 presentazione + 122 audit verdi su Linux; Windows x64 con installer verde (run 51402711810); ARM64 in nuova verifica; schermate finali in chiaro/scuro: dopo la revisione",
+   "1.1.0: 537 logica + 120 presentazione + 122 audit verdi su Linux; Windows x64 con installer e ARM64 verdi (run 51405076090); schermate finali in chiaro/scuro: dopo la revisione",
    120,
    70,
    "run"

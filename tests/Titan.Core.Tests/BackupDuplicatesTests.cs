@@ -459,6 +459,30 @@ public class DuplicateAndStorageTests
     }
 
     [Fact]
+    public void A_slow_walk_never_overwrites_a_newer_reading_that_found_a_project()
+    {
+        Put(Music + @"\A\B\x.wav", "a");
+        Put(Music + @"\A\B\y.wav", "a");
+        long ticks = 0;
+        ProtectionPolicy? policy = null;
+        var inner = false;
+        _fs.OnEnumerate = d =>
+        {
+            ticks += 1000;
+            if (!inner && d.EndsWith(@"\Music", StringComparison.OrdinalIgnoreCase))
+            {
+                inner = true; // another thread, later: a project was saved into B meanwhile
+                ticks += 6000;
+                Put(Music + @"\A\B\song.RPP", "p");
+                Assert.True(policy!.InFolderOfAProject(Music + @"\A\B\y.wav"));
+            }
+        };
+        policy = new ProtectionPolicy(TestLocations.Default()) { ProjectProbe = _fs, Ticks = () => ticks };
+        Assert.False(policy.InFolderOfAProject(Music + @"\A\B\x.wav")); // the slow walk began before the project
+        Assert.True(policy.InFolderOfAProject(Music + @"\A\B\y.wav"));
+    }
+
+    [Fact]
     public void The_rename_preview_marks_audio_of_a_project_folder_as_kept_as_the_plan_does()
     {
         Put(Music + @"\Brano\Brano.RPP", "project");

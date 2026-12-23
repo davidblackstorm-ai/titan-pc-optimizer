@@ -663,6 +663,53 @@ public sealed class RenamePreviewMatchesTheRenameTests
     });
 }
 
+public sealed class RenamePreviewKeepsUnusableFilesTests
+{
+    [Theory]
+    [InlineData("hardlink")]
+    [InlineData("cloud")]
+    public Task A_file_the_rename_would_refuse_is_kept_and_the_others_are_renamed(string kind) => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        const string dir = @"C:\Users\Demo\Pictures\Viaggio";
+        fs.AddFile(dir + @"\IMG_1.jpg", 10);
+        fs.AddFile(dir + @"\IMG_2.jpg", 20, links: kind == "hardlink" ? 2 : 1, placeholder: kind == "cloud");
+        var shell = new ShellViewModel(s);
+        var u = (UtilitiesViewModel)shell.Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameFind = "IMG_";
+        u.RenameReplace = "Roma_";
+        await u.PreviewRename();
+        await u.ApplyRename();
+        Assert.True(fs.Exists(dir + @"\Roma_1.jpg"));
+        Assert.True(fs.Exists(dir + @"\IMG_2.jpg"));
+    });
+
+    [Fact]
+    public Task Changing_the_folder_after_a_preview_asks_for_a_new_preview() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        fs.AddFile(@"C:\Users\Demo\Pictures\Viaggio\IMG_1.jpg", 10);
+        fs.AddFile(@"C:\Users\Demo\Pictures\Altro\x.jpg", 10);
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = @"C:\Users\Demo\Pictures\Viaggio";
+        u.RenameFind = "IMG_";
+        u.RenameReplace = "Roma_";
+        await u.PreviewRename();
+        Assert.NotEmpty(u.RenamePreview);
+        u.RenameFolder = @"C:\Users\Demo\Pictures\Altro";
+        Assert.Empty(u.RenamePreview);
+        await u.ApplyRename();
+        Assert.Empty(d.Log); // no confirmation for a plan of another folder
+    });
+}
+
 public sealed class ProtectedUninstallTests
 {
     [Fact]

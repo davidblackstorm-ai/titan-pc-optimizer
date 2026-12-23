@@ -234,7 +234,19 @@ public sealed class SentinelEngine
                     while (used < timeout)
                     {
                         await Task.Delay(step, stopClock.Token).ConfigureAwait(false);
-                        if (!isPaused())
+                        bool paused;
+                        try
+                        {
+                            paused = isPaused();
+                        }
+#pragma warning disable CA1031 // a failing pause check counts as «working»: the limit keeps running
+                        catch (Exception)
+#pragma warning restore CA1031
+                        {
+                            paused = false;
+                        }
+
+                        if (!paused)
                         {
                             used += step;
                         }

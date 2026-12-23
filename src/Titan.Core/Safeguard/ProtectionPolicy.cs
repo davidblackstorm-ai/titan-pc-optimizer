@@ -224,7 +224,7 @@ public sealed class ProtectionPolicy
             return false;
         }
 
-        var listed = new List<(string Dir, bool Holds)>();
+        var listed = new List<(string Dir, bool Holds, long Ticks)>();
         try
         {
             return WalkUp(fs, p, listed);
@@ -234,14 +234,15 @@ public sealed class ProtectionPolicy
             // Every folder listed in this walk gets the walk's end time: on a slow drive a deep path is not re-listed
             // on the next file just because its first folders were read more than 5 s before the walk ended.
             var end = Ticks();
-            foreach (var (dir, holds) in listed)
+            foreach (var (dir, holds, t) in listed)
             {
-                _projectFolders[dir] = (holds, end);
+                // Only if nobody read the folder again meanwhile: a newer reading (a project saved since) always wins.
+                _projectFolders.TryUpdate(dir, (holds, end), (holds, t));
             }
         }
     }
 
-    private bool WalkUp(ISecureFileSystem fs, string p, List<(string Dir, bool Holds)> listed)
+    private bool WalkUp(ISecureFileSystem fs, string p, List<(string Dir, bool Holds, long Ticks)> listed)
     {
         var depth = 0;
         for (var d = WindowsPath.GetParent(p); d is not null && depth < 12; d = WindowsPath.GetParent(d), depth++)
@@ -271,7 +272,7 @@ public sealed class ProtectionPolicy
                 }
 
                 _projectFolders[d] = known;
-                listed.Add((d, holds));
+                listed.Add((d, holds, known.Ticks));
             }
 
             if (known.Holds)
