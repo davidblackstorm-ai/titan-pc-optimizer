@@ -688,6 +688,46 @@ public sealed class RenamePreviewKeepsUnusableFilesTests
         Assert.True(fs.Exists(dir + @"\IMG_2.jpg"));
     });
 
+    [Theory]
+    [InlineData(@"C:\Users\Demo\Pictures\Altro", "IMG_")]
+    [InlineData(@"C:\Users\Demo\Pictures", "IMG_")]
+    [InlineData(@"C:\Users\Demo\Pictures\Viaggio", "IMG")]
+    public Task A_preview_still_reading_when_the_folder_or_rule_changes_is_thrown_away(string newFolder, string newFind) => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        const string a = @"C:\Users\Demo\Pictures\Viaggio";
+        fs.AddFile(a + @"\IMG_1.jpg", 10);
+        fs.AddFile(@"C:\Users\Demo\Pictures\Altro\x.jpg", 10);
+        var entered = new TaskCompletionSource();
+        using var gate = new ManualResetEventSlim(false);
+        fs.OnEnumerate = p =>
+        {
+            if (p.EndsWith("Viaggio", StringComparison.OrdinalIgnoreCase))
+            {
+                entered.TrySetResult();
+                gate.Wait(5000);
+            }
+        };
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = a;
+        u.RenameFind = "IMG_";
+        u.RenameReplace = "Roma_";
+        var t = u.PreviewRename();
+        await entered.Task;
+        u.RenameFolder = newFolder; // a slow USB disk: the user picks another folder (or edits the rule) meanwhile
+        u.RenameFind = newFind;
+        gate.Set();
+        await t;
+        fs.OnEnumerate = null;
+        Assert.Empty(u.RenamePreview);
+        await u.ApplyRename();
+        Assert.Empty(d.Log);
+        Assert.True(fs.Exists(a + @"\IMG_1.jpg"));
+    });
+
     [Fact]
     public Task Changing_the_folder_after_a_preview_asks_for_a_new_preview() => UiThread.RunAsync(async () =>
     {

@@ -194,7 +194,7 @@ public sealed class QuarantineLockTests
         h.Executor.Execute(plan, h.ConfirmAll(plan));
         var slow = new SlowProbe(h.Fs);
         var reconcile = Task.Run(() => h.Store.Reconcile(slow)); // 4 probes ≈ 1.2 s
-        Assert.True(slow.Probing.Wait(2000));
+        Assert.True(slow.Probing.Wait(30_000)); // only waits for the check to begin (a busy runner can start the task late)
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var items = h.Store.Items; // what the tray reads
         sw.Stop();

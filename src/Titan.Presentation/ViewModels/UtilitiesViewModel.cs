@@ -243,6 +243,12 @@ public sealed partial class UtilitiesViewModel : PageViewModel
 
     public ObservableCollection<RenamePreviewItem> RenamePreview { get; } = [];
 
+    private string? _previewFolder;
+
+    private bool SameRenameSetup(string folder, RenameRule rule) =>
+        string.Equals(WindowsPath.Canonicalize(RenameFolder).CanonicalPath, folder, StringComparison.OrdinalIgnoreCase)
+        && rule == new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
+
     // A preview belongs to one folder and one rule: changing either asks for a new preview.
     partial void OnRenameFolderChanged(string value) => RenamePreview.Clear();
 
@@ -274,18 +280,32 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         var folder = c.CanonicalPath!;
         var preview = await OffUiAsync("utilities.rename-preview", () =>
         {
-            var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: true).ToList();
+            var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
+            var files = all.Where(e => !e.IsDirectory && !e.IsReparsePoint).Take(5000).ToList();
             // Files the rename itself refuses (hard links, cloud files not downloaded) are kept out of the batch here,
-            // so one of them never cancels the whole batch after a «ready».
-            var unusable = all.Where(e => !e.IsDirectory && (e.LinkCount > 1 || e.IsCloudPlaceholder))
-                .ToDictionary(e => e.Path, e => e.IsCloudPlaceholder ? ReasonCodes.CloudPlaceholder : ReasonCodes.HardLink, StringComparer.OrdinalIgnoreCase);
-            var names = all.Where(e => !e.IsDirectory && !e.IsReparsePoint).Select(e => WindowsPath.GetFileName(e.Path)).Take(5000).ToList();
+            // so one of them never cancels the whole batch after a «ready». Only the files kept are looked at closely.
+            var unusable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in files)
+            {
+                var e = S.FileSystem.Probe(f.Path) ?? f;
+                if (e.LinkCount > 1 || e.IsCloudPlaceholder || f.IsCloudPlaceholder)
+                {
+                    unusable[f.Path] = e.IsCloudPlaceholder || f.IsCloudPlaceholder ? ReasonCodes.CloudPlaceholder : ReasonCodes.HardLink;
+                }
+            }
+
+            var names = files.Select(e => WindowsPath.GetFileName(e.Path)).ToList();
             var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
             var scope = new OperationScope("rename", [folder]);
             return BatchRename.Preview(folder, names, rule, others, S.Policy.InFolderOfAProject,
                 p => unusable.TryGetValue(p, out var why) ? why : S.Policy.CheckTarget(p, scope) is { Allowed: false } r ? r.ReasonCode : null);
         }, TimeSpan.FromMinutes(2));
+        if (!SameRenameSetup(folder, rule))
+        {
+            return; // the folder or the rule changed while the folder was being read: this preview is for something else
+        }
+
         if (preview.Value is null)
         {
             Status = Format.Reason(preview.Code);
@@ -293,6 +313,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         }
 
         PerformanceViewModel.Fill(RenamePreview, preview.Value);
+        _previewFolder = folder;
         var problems = RenamePreview.Count(p => p.ProblemCode is not null and not BatchRename.ProtectedFile);
         var kept = RenamePreview.Count(p => p.ProblemCode == BatchRename.ProtectedFile);
         Status = (problems == 0 ? Loc.F("utilities.rename-ready", RenamePreview.Count(p => p.Changes)) : Loc.F("utilities.rename-problems", problems))
@@ -316,6 +337,11 @@ public sealed partial class UtilitiesViewModel : PageViewModel
 
         var rows = RenamePreview.ToList();
         var folder = c.CanonicalPath!;
+        if (!string.Equals(_previewFolder, folder, StringComparison.OrdinalIgnoreCase))
+        {
+            RenamePreview.Clear(); // never a plan made for another folder
+            return;
+        }
         var built = await OffUiAsync("utilities.rename-plan", () => BatchRename.CreatePlan(folder, rows, S.FileSystem, S.Clock.Now), TimeSpan.FromMinutes(2));
         if (built.Value is not { } plan)
         {
