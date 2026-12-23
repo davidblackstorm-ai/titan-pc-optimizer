@@ -217,6 +217,16 @@ public abstract partial class PageViewModel : ObservableObject
     /// <summary>A page-specific reason to refuse a quarantine before any confirmation (e.g. the last copy of a duplicate). Null: allowed.</summary>
     protected virtual string? RefuseQuarantine(IReadOnlyList<string> paths) => null;
 
+    /// <summary>
+    /// Groups of other copies of which at least one must still be on the disk after the move (duplicates: never the last
+    /// copy). Taken from the list on the window's thread; checked on the disk off it (a sleeping USB drive never freezes
+    /// the window). Empty: nothing to check.
+    /// </summary>
+    protected virtual IReadOnlyList<IReadOnlyList<string>> CopiesThatMustStay(IReadOnlyList<string> paths) => [];
+
+    /// <summary>The text shown when no copy of a group would be left.</summary>
+    protected virtual string LastCopyText => Loc.T("files.last-copy");
+
     /// <summary>Called after files really went to the quarantine, so the page can take their rows out.</summary>
     protected virtual void OnItemsRemoved(IReadOnlyCollection<string> paths)
     {
@@ -313,8 +323,19 @@ public abstract partial class PageViewModel : ObservableObject
             return;
         }
 
-        // The preview probes every chosen file (reparse points, links, identity): off the window's thread.
-        var planned = await OffUiAsync("items.preview", () => ItemActions.PlanQuarantine(S.Policy, S.FileSystem, scope, paths, S.Clock.Now, S.Quarantine.Root));
+        // The preview probes every chosen file (reparse points, links, identity): off the window's thread, as does the
+        // check that a copy of each duplicate group stays on the disk.
+        var mustStay = CopiesThatMustStay(paths);
+        var planned = await OffUiAsync("items.preview", () =>
+            mustStay.Any(g => !g.Any(p => S.FileSystem.Probe(p) is not null))
+                ? null
+                : ItemActions.PlanQuarantine(S.Policy, S.FileSystem, scope, paths, S.Clock.Now, S.Quarantine.Root));
+        if (planned.Ok && planned.Value is null)
+        {
+            Status = LastCopyText;
+            return;
+        }
+
         if (planned.Value is not { } plan)
         {
             Status = Format.Reason(planned.Code);

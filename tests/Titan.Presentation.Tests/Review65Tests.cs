@@ -176,3 +176,60 @@ public sealed class Review66BTests
             _n++ == 0 ? [new(4242, "Ableton Live", "app")] : throw new InvalidOperationException("provider error");
     }
 }
+
+public sealed class Review67Tests
+{
+    [Fact]
+    public Task Moving_a_duplicate_never_asks_the_disk_from_the_window() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var s = DemoServices.Create(new ScriptedDialogService { Answer = true }, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Documents\DupUi";
+        var content = Enumerable.Range(0, 4096).Select(i => (byte)(i % 251)).ToArray();
+        foreach (var n in new[] { "a.wav", "b.wav" })
+        {
+            fs.AddFile(dir + "\\" + n, content.Length);
+            fs.SetContent(dir + "\\" + n, content);
+        }
+
+        var files = (FilesViewModel)new ShellViewModel(s).Pages["files"];
+        files.Folder = dir;
+        files.MinSizeKb = 1;
+        await files.FindDuplicatesAsync();
+        var group = Assert.Single(files.Groups);
+        var ui = Environment.CurrentManagedThreadId;
+        var onUi = 0;
+        fs.OnProbe = _ => { if (Environment.CurrentManagedThreadId == ui) Interlocked.Increment(ref onUi); };
+        await files.QuarantineItemCommand.ExecuteAsync(group.Copies.First(c => !c.IsKeep));
+        fs.OnProbe = null;
+        Assert.Equal(0, onUi);
+    });
+
+    [Fact]
+    public Task The_recycle_bin_card_shows_it_empty_after_emptying() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var bin = new EmptyingBin();
+        var s = DemoServices.Create(new ScriptedDialogService { Answer = true }, null, AppMode.Advanced) with { RecycleBin = bin };
+        s.Settings.Save(s.Settings.Current with { ExperimentalFeatures = true });
+        var c = new ShellViewModel(s).Cleaner;
+        await c.ScanAsync();
+        Assert.Equal(Format.Bytes(750_000_000), c.RecycleRow!.CardSizeText);
+        await c.EmptyRecycleBin();
+        Assert.Equal(Format.Bytes(0), c.RecycleRow!.CardSizeText);
+    });
+
+    private sealed class EmptyingBin : VoltMachyne.Titan.Core.SystemInfo.IRecycleBin
+    {
+        private bool _empty;
+
+        public (long Bytes, long Items)? Query() => _empty ? (0, 0) : (750_000_000, 12);
+
+        public VoltMachyne.Titan.Core.Safeguard.FsResult Empty()
+        {
+            _empty = true;
+            return VoltMachyne.Titan.Core.Safeguard.FsResult.Ok;
+        }
+    }
+}

@@ -67,7 +67,8 @@ public sealed partial class CleanerRowViewModel : ObservableObject
         _ => Loc.T("cleaner.why-nothing"),
     };
 
-    public long Bytes => Finding?.TotalBytes ?? ExtraBytes ?? 0;
+    // The Recycle Bin's size is what Windows says is in it now (read again after emptying), never a scan's number.
+    public long Bytes => Rule.Kind == CleanerRuleKind.RecycleBin ? ExtraBytes ?? 0 : Finding?.TotalBytes ?? ExtraBytes ?? 0;
 
     public string SizeText => Rule.Kind switch
     {
@@ -481,6 +482,11 @@ public sealed partial class CleanerViewModel : PageViewModel
                 var r = await Task.Run(() => S.RecycleBin.Empty());
                 S.Audit.Write("cleaner", "recyclebin.empty", r.Success ? "ok" : r.ReasonCode);
                 Status = r.Success ? Loc.T("cleaner.recycle-done") : Format.Reason(r.ReasonCode);
+                if (r.Success && RecycleRow is { } rb)
+                {
+                    // The card shows what is in the bin now, never the size from before it was emptied.
+                    rb.ExtraBytes = (await OffUiAsync("cleaner.recyclebin", () => S.RecycleBin.Query())).Value?.Bytes;
+                }
             }
             finally
             {

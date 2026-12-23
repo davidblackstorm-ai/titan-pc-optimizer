@@ -265,11 +265,20 @@ public sealed partial class FilesViewModel : PageViewModel
     /// </summary>
     protected override string? RefuseQuarantine(IReadOnlyList<string> paths)
     {
-        // Counted on the disk, not on the list: a copy deleted outside TITAN since the analysis is not a copy that stays.
         var set = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return _allGroups.Any(g => g.Group.Files.Count > 0 && g.Group.Files.Any(f => set.Contains(f.Path))
-                && !g.Group.Files.Any(f => !set.Contains(f.Path) && S.FileSystem.Probe(f.Path) is not null))
-            ? Loc.T("files.last-copy") : null;
+        return _allGroups.Any(g => g.Group.Files.Count > 0 && g.Group.Files.All(f => set.Contains(f.Path))) ? Loc.T("files.last-copy") : null;
+    }
+
+    /// <summary>
+    /// Counted on the disk, not on the list (off the window's thread, by the caller): a copy deleted outside TITAN since
+    /// the analysis is not a copy that stays.
+    /// </summary>
+    protected override IReadOnlyList<IReadOnlyList<string>> CopiesThatMustStay(IReadOnlyList<string> paths)
+    {
+        var set = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return _allGroups.Where(g => g.Group.Files.Any(f => set.Contains(f.Path)))
+            .Select(g => (IReadOnlyList<string>)g.Group.Files.Select(f => f.Path).Where(p => !set.Contains(p)).ToList())
+            .ToList();
     }
 
     protected override void OnItemsRemoved(IReadOnlyCollection<string> paths)

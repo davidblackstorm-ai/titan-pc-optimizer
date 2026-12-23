@@ -67,8 +67,12 @@ public sealed class InMemoryFileSystem : ISecureFileSystem
 
     public IEnumerable<string> AllPaths => _nodes.Keys;
 
+    /// <summary>Called on each <see cref="Probe"/> (tests: on which thread the disk is asked).</summary>
+    public Action<string>? OnProbe { get; set; }
+
     public FileEntry? Probe(string canonicalPath)
     {
+        OnProbe?.Invoke(canonicalPath);
         if (!_nodes.TryGetValue(canonicalPath, out var n))
         {
             return null;
