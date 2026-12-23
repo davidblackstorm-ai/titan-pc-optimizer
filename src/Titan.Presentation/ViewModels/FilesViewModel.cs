@@ -226,7 +226,12 @@ public sealed partial class FilesViewModel : PageViewModel
 
     public string ReportText => Report is null ? Loc.T("files.no-report")
         : Loc.F("files.report-summary", Format.Bytes(Report.TotalBytes), Report.TotalFiles, Report.SkippedReparsePoints)
-          + (Report.CloudFiles > 0 ? " · " + Loc.F("files.report-cloud", Format.Bytes(Report.CloudBytes), Report.CloudFiles) : string.Empty);
+          + (Report.CloudFiles > 0 ? " · " + Loc.F("files.report-cloud", Format.Bytes(Report.CloudBytes), Report.CloudFiles) : string.Empty)
+          + (_movedSinceReport > 0 ? "\n" + Loc.F("files.report-stale", _movedSinceReport) : string.Empty);
+
+    // Files moved from the lists since the analysis: the totals, the map and the categories still count them until
+    // the next «Analizza», and the summary says so instead of showing them as if they were still there.
+    private int _movedSinceReport;
 
     public string DuplicatesText => _allGroups.Count == 0 ? Loc.T("files.no-duplicates")
         : Loc.F("files.duplicates-summary", _allGroups.Count, Format.Bytes(_allGroups.Sum(g => g.Group.ReclaimableBytes)))
@@ -280,6 +285,11 @@ public sealed partial class FilesViewModel : PageViewModel
 
         OnPropertyChanged(nameof(DuplicatesText));
         OnPropertyChanged(nameof(HasMoreGroups));
+        if (Report is not null && _analyzedRoot is { } root && gone.Any(p => WindowsPath.IsSameOrUnder(p, root)))
+        {
+            _movedSinceReport += gone.Count(p => WindowsPath.IsSameOrUnder(p, root));
+            OnPropertyChanged(nameof(ReportText));
+        }
 
         Status = Loc.F("items.moved", gone.Count);
     }
@@ -316,6 +326,7 @@ public sealed partial class FilesViewModel : PageViewModel
             var token = BeginWork();
             var r = await S.Sentinel.RunAsync("files.analyzer", ct => Task.Run(() => analyzer.AnalyzeAsync(root, 25, null, ct), ct), TimeSpan.FromMinutes(30), token, pausable: true);
             Report = r.Value;
+            _movedSinceReport = 0;
             _analyzedRoot = r.Ok ? root : null;
             PerformanceViewModel.Fill(Children, r.Value?.Children.Take(30) ?? []);
             _allLargest = [.. r.Value?.LargestFiles ?? []];

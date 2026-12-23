@@ -178,7 +178,7 @@ public sealed class AuditCoreTests2 : IDisposable
         _out.WriteLine(r.Code);
         Assert.False(r.Success);
         Assert.False(File.Exists(Path.Combine(_dir, "deep", "..", "payload.txt.copy")));
-        Assert.Empty(Directory.GetFiles(Path.Combine(_dir, "deep")));
+        Assert.False(Directory.Exists(Path.Combine(_dir, "deep"))); // refused before anything, the target folder included, is made
     }
 
     private sealed class SyncProgress(Action<double> a) : IProgress<double>

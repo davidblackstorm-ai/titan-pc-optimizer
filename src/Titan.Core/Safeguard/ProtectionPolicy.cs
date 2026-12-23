@@ -172,7 +172,9 @@ public sealed class ProtectionPolicy
         }
 
         var p = c.CanonicalPath;
-        var protection = CheckProtected(p);
+        // Putting the user's own file back where it was is not "touching" a folder they protected afterwards (as the
+        // Windows Recycle Bin restores there too): only their exclusions give way, every system protection still holds.
+        var protection = CheckProtected(p, userExclusions: !restoring);
         if (!protection.Allowed)
         {
             return protection;
@@ -423,7 +425,9 @@ public sealed class ProtectionPolicy
     private static bool IsUnderAny(string p, IEnumerable<string> roots) => roots.Any(r => WindowsPath.IsSameOrUnder(p, r));
 
     /// <summary>Checks only the deny side of the policy (used e.g. to validate a backup destination).</summary>
-    public PathCheckResult CheckProtected(string canonical)
+    public PathCheckResult CheckProtected(string canonical) => CheckProtected(canonical, userExclusions: true);
+
+    private PathCheckResult CheckProtected(string canonical, bool userExclusions)
     {
         ArgumentNullException.ThrowIfNull(canonical);
         if (WindowsPath.IsDriveRoot(canonical))
@@ -431,7 +435,7 @@ public sealed class ProtectionPolicy
             return PathCheckResult.Deny(ReasonCodes.DriveRoot, canonical);
         }
 
-        if (Exclusions.IsExcluded(canonical))
+        if (userExclusions && Exclusions.IsExcluded(canonical))
         {
             return PathCheckResult.Deny(ReasonCodes.UserExcluded, canonical);
         }

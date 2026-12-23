@@ -264,4 +264,61 @@ public sealed class PageOneThingAtATimeTests
         await u.LoadUpgradesAsync();
         Assert.NotEqual(Loc.T("page.busy-wait"), u.UpdatesStatus);
     });
+
+    [Fact]
+    public Task Another_folder_in_between_does_not_make_a_prefix_come_twice() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var a = s.Locations.CurrentUserProfile + @"\Pictures\A";
+        var b = s.Locations.CurrentUserProfile + @"\Pictures\B";
+        for (var i = 0; i < 5100; i++)
+        {
+            fs.AddFile(a + $@"\f{i:D4}.jpg", 1);
+        }
+
+        fs.AddFile(b + @"\one.jpg", 1);
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenamePrefix = "x_";
+        u.RenameFolder = a;
+        await u.PreviewRename();
+        await u.ApplyRename();
+        u.RenameFolder = b;
+        await u.PreviewRename();
+        await u.ApplyRename();
+        u.RenameFolder = a;
+        await u.PreviewRename();
+        await u.ApplyRename();
+        var names = fs.Enumerate(a, false, CancellationToken.None).Select(e => e.Path[(a.Length + 1)..]).ToList();
+        Assert.All(names, n => Assert.StartsWith("x_f", n, StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task Numbering_goes_on_across_batches() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Pictures\Num";
+        for (var i = 0; i < 5100; i++)
+        {
+            fs.AddFile(dir + $@"\f{i:D4}.jpg", 1);
+        }
+
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameNumbering = true;
+        await u.PreviewRename();
+        await u.ApplyRename();
+        await u.PreviewRename();
+        await u.ApplyRename();
+        var names = fs.Enumerate(dir, false, CancellationToken.None).Select(e => WindowsPathName(e.Path)).ToList();
+        var numbers = names.Select(n => System.Text.RegularExpressions.Regex.Match(n, @"(\d+)\.jpg$").Groups[1].Value).ToList();
+        Assert.Equal(5100, numbers.Distinct().Count());
+    });
+
+    private static string WindowsPathName(string p) => p[(p.LastIndexOf('\\') + 1)..];
 }

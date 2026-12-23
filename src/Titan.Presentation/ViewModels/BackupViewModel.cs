@@ -194,7 +194,7 @@ public sealed partial class BackupViewModel : PageViewModel
             catch (OperationCanceledException)
             {
                 S.Audit.Write("backup", "backup.restore", "cancelled", target: RestoreTarget);
-                Status = Loc.T("backup.stopped");
+                Status = Loc.F("backup.stopped", RestoreTarget);
                 return;
             }
 

@@ -259,7 +259,30 @@ public sealed partial class UtilitiesViewModel : PageViewModel
 
     // Names given by the batches already applied with this folder and rule: a new preview leaves them alone, so a
     // folder over the limit is finished batch after batch and no file gets a prefix, suffix or number twice.
-    private (string Folder, RenameRule Rule, HashSet<string> Names)? _renamed;
+    // Kept per folder and rule for this session (a few dozen at most), so another folder in between forgets nothing.
+    private readonly Dictionary<(string Folder, RenameRule Rule), HashSet<string>> _renamed = [];
+
+    private HashSet<string> RenamedBy(string folder, RenameRule rule, bool create)
+    {
+        var key = (folder.ToUpperInvariant(), rule);
+        if (_renamed.TryGetValue(key, out var names))
+        {
+            return names;
+        }
+
+        names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (create)
+        {
+            if (_renamed.Count >= 32)
+            {
+                _renamed.Clear();
+            }
+
+            _renamed[key] = names;
+        }
+
+        return names;
+    }
 
     private bool SameRenameSetup(string folder, RenameRule rule) =>
         string.Equals(WindowsPath.Canonicalize(RenameFolder).CanonicalPath, folder, StringComparison.OrdinalIgnoreCase)
@@ -300,9 +323,9 @@ public sealed partial class UtilitiesViewModel : PageViewModel
             return;
         }
 
-        var done = _renamed is { } r0 && string.Equals(r0.Folder, folder, StringComparison.OrdinalIgnoreCase) && r0.Rule == rule
-            ? r0.Names.ToHashSet(StringComparer.OrdinalIgnoreCase)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var done = RenamedBy(folder, rule, create: false).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Numbering goes on from the batches already done, so one folder never holds the same number twice.
+        var effective = rule.Numbering && done.Count > 0 ? rule with { Start = rule.Start + done.Count } : rule;
         ModuleResult<IReadOnlyList<RenamePreviewItem>> preview;
         try
         {
@@ -337,7 +360,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
                     .Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
                 var scope = new OperationScope("rename", [folder]);
-                return BatchRename.Preview(folder, names, rule, others, S.Policy.InFolderOfAProject,
+                return BatchRename.Preview(folder, names, effective, others, S.Policy.InFolderOfAProject,
                     p => unusable.TryGetValue(p, out var why) ? why : S.Policy.CheckTarget(p, scope) is { Allowed: false } r ? r.ReasonCode : null);
             }, TimeSpan.FromMinutes(2));
         }
@@ -398,9 +421,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         var rule = new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
         if (await ConfirmAndExecuteAsync(plan, "utilities.rename-title") is { Executed: true })
         {
-            var names = _renamed is { } r0 && string.Equals(r0.Folder, folder, StringComparison.OrdinalIgnoreCase) && r0.Rule == rule ? r0.Names : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            names.UnionWith(rows.Where(p => p.Changes).Select(p => p.NewName).Where(n => S.FileSystem.Probe(folder + "\\" + n) is not null));
-            _renamed = (folder, rule, names);
+            RenamedBy(folder, rule, create: true).UnionWith(rows.Where(p => p.Changes).Select(p => p.NewName).Where(n => S.FileSystem.Probe(folder + "\\" + n) is not null));
             RenamePreview.Clear();
         }
     }

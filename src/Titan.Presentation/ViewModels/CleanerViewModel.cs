@@ -299,9 +299,12 @@ public sealed partial class CleanerViewModel : PageViewModel
 
         var permanent = DeletePermanently && CanModify;
         DeletePermanently = false; // one run only
-        var report = await ConfirmAndExecuteAsync(_plan, permanent ? "cleaner.confirm-title-permanent" : "cleaner.confirm-title");
+        var report = await ConfirmAndExecuteAsync(_plan, permanent ? "cleaner.confirm-title-permanent" : "cleaner.confirm-title", noteKey: permanent ? "cleaner.permanent-note" : null);
         if (report is { Executed: true })
         {
+            // Home's «da liberare» counts only what is still there after this cleanup.
+            var left = Math.Max(0, S.Settings.Current.LastCheckBytes - report.BytesAffected);
+            S.Settings.Save(S.Settings.Current with { LastCheckBytes = left });
             _plan = null;
             PreviewItems.Clear();
             HasScanned = false;

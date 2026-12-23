@@ -1069,8 +1069,8 @@
  "recovery.list-unreadable": "The operation «{0}» of {1} was interrupted, but the quarantine list cannot be read whole right now (open in another program or damaged). No file was lost: the files stay in the quarantine. TITAN will offer to put things back when it can read the list again; until then it will not ask again.",
  "recovery.list-damaged-note": "Warning: the quarantine list was damaged, so some files of this operation may be missing from the numbers above. No file was deleted: they stay in the Quarantine folder of TITAN’s data, and an exact copy of the damaged list (a file ending in .corrupt) is in the same data folder.",
  "recovery.recycle-put-back": "Moving to the Recycle Bin was interrupted (a freeze or power cut) and Windows had already deleted these files for good. TITAN put them back where they were (with «(TITAN)» in the name if a newer file had taken theirs meanwhile):\n{0}\n\nIf you no longer need them, you can delete them again.",
- "backup.stopped": "Restore stopped because TITAN was closing: the file being copied was removed; those already copied and verified stay.",
- "backup.create-stopped": "Backup stopped because TITAN was closing. A half-done backup cannot be restored, so the files copied so far were removed and the destination folder is empty again: you can make the backup into the same folder whenever you like.",
+ "backup.stopped": "Restore stopped: the file being copied was removed; those already copied and verified stay in {0}. To restore again, choose an empty folder.",
+ "backup.create-stopped": "Backup stopped. A half-done backup cannot be restored, so the files copied so far were removed and the destination folder is empty again: you can make the backup into the same folder whenever you like.",
  "history.partly-undone": "Partly undone: {0} put back, {1} not. You can press «Undo» again to try the ones left.",
  "plugins.restore-kept": "«{0}» was not put back: all or nothing, so all its files stay safe in the quarantine. You can try again later.",
  "cleaner.purge-kept": "The files were not deleted for good: they stay in the quarantine, and you can put them back or delete them later.",
@@ -1079,5 +1079,11 @@
  "settings.exclusions-unread": "These entries typed by hand in the settings file were not understood, so they protect nothing. Add the folder with the button below, or fix the file with TITAN closed:",
  "reason.startup.already": "It was already so (changed outside TITAN after the list was read): left as it was",
  "utilities.rename-first": "Only the first {0} of {1} files (those to rename first): preview again afterwards for the rest.",
- "page.busy-wait": "Wait for the work in progress on this page to finish, then try again."
+ "page.busy-wait": "Wait for the work in progress on this page to finish, then try again.",
+ "op.confirm-summary-count": "{0} items · risk {1}",
+ "op.reversible-startup": "Reversible: you can switch it back from here or from History › Undo.",
+ "op.reversible-rename": "Reversible: History › Undo puts the old names back.",
+ "op.reversible-history": "Reversible from History › Undo.",
+ "cleaner.permanent-note": "The files go to the quarantine first; after one last confirmation they are deleted for good and can no longer be restored.",
+ "files.report-stale": "Since the analysis you moved {0} files: the totals and the map still count them. Press «Analyze folder» to update them."
 }

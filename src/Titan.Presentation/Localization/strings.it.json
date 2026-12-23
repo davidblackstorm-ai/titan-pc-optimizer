@@ -1069,8 +1069,8 @@
  "recovery.list-unreadable": "L’operazione «{0}» del {1} si era interrotta, ma l’elenco della quarantena ora non si legge per intero (aperto da un altro programma o danneggiato). Nessun file è stato perso: i file restano nella quarantena. TITAN ti proporrà di rimettere a posto le cose quando potrà leggere di nuovo l’elenco; fino ad allora non te lo chiede più.",
  "recovery.list-damaged-note": "Attenzione: l’elenco della quarantena era danneggiato, quindi alcuni file di questa operazione potrebbero non comparire nei numeri qui sopra. Nessun file è stato cancellato: restano nella cartella Quarantine dei dati di TITAN, e una copia esatta dell’elenco danneggiato è nella stessa cartella dei dati.",
  "recovery.recycle-put-back": "Lo spostamento nel Cestino si era interrotto (blocco o interruzione di corrente) e Windows aveva già eliminato definitivamente questi file. TITAN li ha rimessi al loro posto (con «(TITAN)» nel nome se nel frattempo un file più recente aveva preso il loro):\n{0}\n\nSe non ti servono più, puoi eliminarli di nuovo.",
- "backup.stopped": "Ripristino interrotto perché TITAN si stava chiudendo: il file che si stava copiando è stato tolto, quelli già copiati e verificati restano.",
- "backup.create-stopped": "Backup interrotto perché TITAN si stava chiudendo. Un backup a metà non si può ripristinare, quindi i file copiati finora sono stati tolti e la cartella di destinazione è di nuovo vuota: puoi rifare il backup nella stessa cartella quando vuoi.",
+ "backup.stopped": "Ripristino interrotto: il file che si stava copiando è stato tolto, quelli già copiati e verificati restano in {0}. Per ripristinare di nuovo scegli una cartella vuota.",
+ "backup.create-stopped": "Backup interrotto. Un backup a metà non si può ripristinare, quindi i file copiati finora sono stati tolti e la cartella di destinazione è di nuovo vuota: puoi rifare il backup nella stessa cartella quando vuoi.",
  "history.partly-undone": "Annullato in parte: {0} rimessi a posto, {1} no. Puoi premere di nuovo «Annulla» per riprovare con quelli rimasti.",
  "plugins.restore-kept": "«{0}» non è stato rimesso a posto: o tutto o niente, quindi tutti i suoi file restano al sicuro nella quarantena. Puoi riprovare più tardi.",
  "cleaner.purge-kept": "I file non sono stati eliminati per sempre: restano nella quarantena e puoi rimetterli a posto o eliminarli più tardi.",
@@ -1079,5 +1079,11 @@
  "settings.exclusions-unread": "Queste voci scritte a mano nel file delle impostazioni non sono state capite e quindi non proteggono nulla. Aggiungi la cartella con il pulsante qui sotto, oppure correggi il file con TITAN chiuso:",
  "reason.startup.already": "Era già così (cambiato fuori da TITAN dopo la lettura dell’elenco): lasciato com’era",
  "utilities.rename-first": "Solo i primi {0} file su {1} (prima quelli da rinominare): per gli altri fai una nuova anteprima dopo.",
- "page.busy-wait": "Attendi la fine dell’operazione in corso su questa pagina, poi riprova."
+ "page.busy-wait": "Attendi la fine dell’operazione in corso su questa pagina, poi riprova.",
+ "op.confirm-summary-count": "{0} elementi · rischio {1}",
+ "op.reversible-startup": "Reversibile: puoi rimetterlo com’era da qui o da Cronologia › Annulla.",
+ "op.reversible-rename": "Reversibile: Cronologia › Annulla rimette i nomi di prima.",
+ "op.reversible-history": "Reversibile da Cronologia › Annulla.",
+ "cleaner.permanent-note": "I file vanno prima in quarantena; dopo un’ultima conferma vengono eliminati per sempre e non si potranno più ripristinare.",
+ "files.report-stale": "Dopo l’analisi hai spostato {0} file: i totali e la mappa li contano ancora. Premi «Analizza cartella» per aggiornarli."
 }

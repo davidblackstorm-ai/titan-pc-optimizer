@@ -396,7 +396,7 @@ public abstract partial class PageViewModel : ObservableObject
         S.Dialogs.Info(Loc.T("items.details"), string.Join("\n", lines));
     }
 
-    protected async Task<OperationReport?> ConfirmAndExecuteAsync(OperationPlan plan, string titleKey, IEnumerable<string>? approvedIds = null, string? summaryOverride = null)
+    protected async Task<OperationReport?> ConfirmAndExecuteAsync(OperationPlan plan, string titleKey, IEnumerable<string>? approvedIds = null, string? summaryOverride = null, string? noteKey = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var ids = (approvedIds ?? plan.Actions.Where(a => a.Risk != RiskLevel.Blocked).Select(a => a.Id)).ToList();
@@ -423,13 +423,13 @@ public abstract partial class PageViewModel : ObservableObject
         var idSet = ids.ToHashSet(StringComparer.Ordinal);
         var approved = plan.Actions.Where(a => idSet.Contains(a.Id)).ToList();
         var maxRisk = approved.Max(a => a.Risk);
-        var summary = summaryOverride ?? Loc.F("op.confirm-summary", approved.Count, Format.Bytes(approved.Sum(a => a.SizeBytes)), Format.Risk(maxRisk))
-            + "\n\n" + string.Join("\n", approved.Take(8).Select(a => "• " + a.Target))
+        var bytes = approved.Sum(a => a.SizeBytes);
+        var summary = summaryOverride ?? (bytes > 0
+                ? Loc.F("op.confirm-summary", approved.Count, Format.Bytes(bytes), Format.Risk(maxRisk))
+                : Loc.F("op.confirm-summary-count", approved.Count, Format.Risk(maxRisk)))
+            + "\n\n" + string.Join("\n", approved.Take(8).Select(a => "• " + Shown(a)))
             + (approved.Count > 8 ? "\n" + Loc.F("op.and-more", approved.Count - 8) : string.Empty)
-            + "\n\n" + Loc.T(!approved.All(a => a.Reversible) ? "op.not-reversible"
-                : approved.All(a => a.Kind == ActionKind.RecycleFile) ? "op.reversible-recycle"
-                : approved.Any(a => a.Kind == ActionKind.RecycleFile) ? "op.reversible-mixed"
-                : "op.reversible");
+            + "\n\n" + Loc.T(noteKey ?? ReversibleNote(approved));
         if (!S.Dialogs.ConfirmOperation(Loc.T(titleKey), summary, maxRisk, Loc.T("op.confirm-button")))
         {
             Status = Loc.T("op.cancelled");
@@ -459,6 +459,24 @@ public abstract partial class PageViewModel : ObservableObject
             : Format.Reason(report.RefusalCode);
         return report;
     }
+
+    /// <summary>What the user is told about undoing it, by kind of change (never «quarantine» for a startup entry or a rename).</summary>
+    private static string ReversibleNote(IReadOnlyList<PlannedAction> approved) =>
+        !approved.All(a => a.Reversible) ? "op.not-reversible"
+        : approved.All(a => a.Kind == ActionKind.RecycleFile) ? "op.reversible-recycle"
+        : approved.All(a => a.Kind is ActionKind.QuarantineFile or ActionKind.QuarantinePlugin) ? "op.reversible"
+        : approved.All(a => a.Kind is ActionKind.QuarantineFile or ActionKind.QuarantinePlugin or ActionKind.RecycleFile) ? "op.reversible-mixed"
+        : approved.All(a => a.Kind == ActionKind.SetStartupItemEnabled) ? "op.reversible-startup"
+        : approved.All(a => a.Kind == ActionKind.RenameFile) ? "op.reversible-rename"
+        : "op.reversible-history";
+
+    /// <summary>A plain name in the list: the program's name for a startup entry, «old → new» for a rename.</summary>
+    private static string Shown(PlannedAction a) => a.Kind switch
+    {
+        ActionKind.SetStartupItemEnabled => a.Param("name") ?? a.Target,
+        ActionKind.RenameFile when a.Param("newPath") is { } n => WindowsPath.GetFileName(a.Target) + " → " + WindowsPath.GetFileName(n),
+        _ => a.Target,
+    };
 
     /// <summary>
     /// One confirmation for several independent plans (e.g. one per plugin), then each runs on its own, in order. Stopping
