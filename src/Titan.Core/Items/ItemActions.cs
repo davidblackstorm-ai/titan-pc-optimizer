@@ -45,7 +45,7 @@ public static class ItemActions
 
     public static bool IsOpenable(string path) => OpenableExtensions.Contains(WindowsPath.GetExtension(path));
 
-    public static ItemCapabilities Capabilities(ProtectionPolicy policy, ISecureFileSystem fs, string? path, string scopeRoot)
+    public static ItemCapabilities Capabilities(ProtectionPolicy policy, ISecureFileSystem fs, string? path, string scopeRoot, string? quarantineRoot = null)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(fs);
@@ -59,7 +59,7 @@ public static class ItemActions
         var runnable = !IsOpenable(p); // allow-list: never a program, script or unknown type
         var entry = fs.Probe(p);
         var openReason = runnable ? ReasonCodes.RunnableFile : entry is null ? ReasonCodes.NotFound : entry.IsCloudPlaceholder ? ReasonCodes.CloudPlaceholder : ReasonCodes.Ok;
-        var q = QuarantineCheck(policy, fs, p, OperationScope.ForTargets("items", scopeRoot, [p]), entry);
+        var q = QuarantineCheck(policy, fs, p, OperationScope.ForTargets("items", scopeRoot, [p]), entry, quarantineRoot);
         var excluded = policy.Exclusions.IsExcluded(p);
         return new ItemCapabilities(
             p,
@@ -75,7 +75,7 @@ public static class ItemActions
     /// Dry-run for «Sposta in quarantena (recuperabile)». Files that cannot be moved get a Blocked action with the reason, so
     /// the preview shows them and the executor skips them.
     /// </summary>
-    public static OperationPlan PlanQuarantine(ProtectionPolicy policy, ISecureFileSystem fs, string scopeRoot, IEnumerable<string> paths, DateTimeOffset now)
+    public static OperationPlan PlanQuarantine(ProtectionPolicy policy, ISecureFileSystem fs, string scopeRoot, IEnumerable<string> paths, DateTimeOffset now, string? quarantineRoot = null)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(fs);
@@ -96,7 +96,7 @@ public static class ItemActions
             }
 
             var entry = c.Allowed ? fs.Probe(p) : null;
-            var code = c.Allowed ? QuarantineCheck(policy, fs, p, scope, entry) : c.ReasonCode;
+            var code = c.Allowed ? QuarantineCheck(policy, fs, p, scope, entry, quarantineRoot) : c.ReasonCode;
             actions.Add(new PlannedAction(
                 $"i{n++}",
                 ActionKind.QuarantineFile,
@@ -112,7 +112,7 @@ public static class ItemActions
         return new OperationPlan("items", "Item actions", scope, actions, now);
     }
 
-    private static string QuarantineCheck(ProtectionPolicy policy, ISecureFileSystem fs, string p, OperationScope scope, FileEntry? entry)
+    private static string QuarantineCheck(ProtectionPolicy policy, ISecureFileSystem fs, string p, OperationScope scope, FileEntry? entry, string? quarantineRoot)
     {
         var check = policy.CheckTarget(p, scope);
         if (!check.Allowed)
@@ -143,6 +143,14 @@ public static class ItemActions
         if (entry.LinkCount > 1)
         {
             return ReasonCodes.HardLink;
+        }
+
+        // The quarantine only moves files within one drive (never a copy and delete): a file on another drive is told so
+        // before any confirmation, not after it.
+        if (quarantineRoot is not null
+            && (fs.GetVolumeId(p) is not { } src || fs.GetVolumeId(quarantineRoot) is not { } dst || !string.Equals(src, dst, StringComparison.OrdinalIgnoreCase)))
+        {
+            return ReasonCodes.DifferentVolume;
         }
 
         return entry.Identity is null ? ReasonCodes.IdentityChanged : ReasonCodes.Ok;

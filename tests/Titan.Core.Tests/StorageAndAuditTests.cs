@@ -125,6 +125,21 @@ public sealed class StorageAndAuditTests : IDisposable
     }
 
     [Fact]
+    public void A_start_with_the_clock_set_ahead_never_pushes_a_real_month_out()
+    {
+        Directory.CreateDirectory(_dir);
+        var months = Enumerable.Range(0, 12).Select(i => new DateTime(2026, 1, 1).AddMonths(i).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        foreach (var m in months)
+        {
+            File.WriteAllText(Path.Combine(_dir, $"audit-{m}.jsonl"), string.Empty);
+        }
+
+        new AuditLog(_dir, new FakeTime(new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero))).Write("x", "ahead", "ok");
+        _ = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero))); // clock right again
+        Assert.All(months, m => Assert.True(File.Exists(Path.Combine(_dir, $"audit-{m}.jsonl")), m));
+    }
+
+    [Fact]
     public void History_stays_readable_on_the_first_of_the_month()
     {
         var time = new FakeTime(new DateTimeOffset(2026, 12, 31, 23, 58, 0, TimeSpan.Zero));

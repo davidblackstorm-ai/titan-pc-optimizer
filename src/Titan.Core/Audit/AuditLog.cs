@@ -119,11 +119,16 @@ public sealed class AuditLog : IAuditLog
     /// months, inside the log folder; nothing else in the folder is touched.
     /// </summary>
     /// <remarks>
-    /// Counted by files, never by the clock: a clock set a year ahead (or back) for one start never deletes the real months.
+    /// Never by the clock alone: a clock set a year ahead (or back) for one start never deletes the real months.
     /// </remarks>
     private void PruneOldMonths()
     {
-        foreach (var (_, f) in MonthFiles().Skip(KeepMonths))
+        // Two conditions, both needed: beyond the 12 newest files AND older than 12 months by the clock. A start with the
+        // clock set ahead leaves a month file «from the future»: once the clock is right again it never pushes a real
+        // month out, and a clock set ahead alone never deletes the months that are within the newest 12 files.
+        var now = _time.GetUtcNow();
+        var oldest = new DateTime(now.Year, now.Month, 1).AddMonths(-(KeepMonths - 1));
+        foreach (var (_, f) in MonthFiles().Skip(KeepMonths).Where(m => m.Month < oldest))
         {
             try
             {

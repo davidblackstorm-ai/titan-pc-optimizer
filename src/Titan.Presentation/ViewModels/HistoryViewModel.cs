@@ -15,12 +15,17 @@ public sealed record HistoryRow(HistoryEntry Entry)
 
     public string What => Loc.T("history.module." + Entry.Module) is var t && !t.StartsWith("history.module.", StringComparison.Ordinal) ? t : Entry.Title;
 
-    public string CountText => Loc.F("history.count", Entry.SucceededCount, Entry.Actions.Count);
+    public string CountText => Entry.Complete ? Loc.F("history.count", Entry.SucceededCount, Entry.Actions.Count) : Loc.F("history.count-partial", Entry.SucceededCount);
 
-    public bool CanUndo => Entry.Undo is UndoKind.RestoreFromQuarantine or UndoKind.StartupBack or UndoKind.RenameBack or UndoKind.StudioRevert;
+    // Names and startup entries are put back from the logged list: only when the whole list was read (quarantine restores
+    // come from the quarantine itself and are always whole).
+    private bool ListMissing => !Entry.Complete && Entry.Undo is UndoKind.StartupBack or UndoKind.RenameBack;
+
+    public bool CanUndo => !ListMissing && Entry.Undo is UndoKind.RestoreFromQuarantine or UndoKind.StartupBack or UndoKind.RenameBack or UndoKind.StudioRevert;
 
     /// <summary>Why there is no «Annulla» (already undone, nothing changed, not reversible, Recycle Bin), in words.</summary>
     public string UndoText => Entry.Undone ? Loc.T("history.undone")
+        : ListMissing ? Loc.T("history.list-too-old")
         : Entry.Undo switch
         {
             UndoKind.RestoreFromQuarantine => Loc.T("history.undo-restore"),
@@ -44,7 +49,9 @@ public sealed record HistoryRow(HistoryEntry Entry)
 /// </summary>
 public sealed partial class HistoryViewModel : PageViewModel
 {
-    public const int MaxLogEntries = 5000;
+    // About 15 MB of log read backwards, off the window's thread: the biggest single change (a rename of 5000 files, a
+    // cleanup of 10 000 items) and many smaller ones after it still fit whole.
+    public const int MaxLogEntries = 50_000;
 
     public HistoryViewModel(TitanServices services)
         : base(services, "history")

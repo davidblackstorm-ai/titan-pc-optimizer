@@ -14,6 +14,19 @@ public class ItemActionsTests
     public ItemActionsTests() => _h.Fs.AddDirectory(Docs);
 
     [Fact]
+    public void A_file_on_another_drive_than_the_quarantine_is_told_before_any_confirmation()
+    {
+        _h.Fs.AddFile(Docs + @"\video.mp4", 5_000_000);
+        var plan = ItemActions.PlanQuarantine(_h.Policy, _h.Fs, Docs, [Docs + @"\video.mp4"], _h.Time.Now, @"D:\TITAN\Quarantine");
+        var a = Assert.Single(plan.Actions);
+        Assert.Equal(RiskLevel.Blocked, a.Risk);
+        Assert.Equal(ReasonCodes.DifferentVolume, a.ReasonCode);
+        var caps = ItemActions.Capabilities(_h.Policy, _h.Fs, Docs + @"\video.mp4", Docs, @"D:\TITAN\Quarantine");
+        Assert.False(caps.CanQuarantine);
+        Assert.True(ItemActions.Capabilities(_h.Policy, _h.Fs, Docs + @"\video.mp4", Docs, @"C:\TITAN\Quarantine").CanQuarantine);
+    }
+
+    [Fact]
     public void A_big_file_goes_to_quarantine_only_after_confirmation_and_comes_back()
     {
         _h.Fs.AddFile(Docs + @"\video.mp4", 5_000_000);

@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-23T21:05:30Z",
+ "updated": "2026-12-23T21:27:23Z",
  "status": "run",
- "statusText": "Lavoro nel repository pubblico davidblackstorm-ai/titan-pc-optimizer. Revisione: 64 giri, ogni difetto grave o medio corretto con un test. Nessuna release.",
+ "statusText": "Lavoro nel repository pubblico davidblackstorm-ai/titan-pc-optimizer. Revisione: 65 giri, ogni difetto grave o medio corretto con un test. Nessuna release.",
  "branch": "claude/compassionate-thompson-psimjh",
  "now": [
-  "Revisione 1.1.0: giri 1–64 corretti (gravi in totale 20, medi 219, tutti risolti). Fine quando due giri consecutivi non trovano difetti gravi o medi su dati, blocchi o stabilità",
-  "Ultima verifica Windows completa verde: run 51436179221 (x64 con installer + ARM64, correzioni del giro 63); verifica delle correzioni del giro 64 in corso",
+  "Revisione 1.1.0: giri 1–65 corretti (gravi in totale 20, medi 221, tutti risolti). Fine quando due giri consecutivi non trovano difetti gravi o medi che un utente normale può incontrare",
+  "Ultima verifica Windows completa verde: run 51439511598 (x64 con installer + ARM64, correzioni del giro 64); verifica delle correzioni del giro 65 in corso",
   "Dopo la revisione: CI completa su Windows, schermate di tutte le pagine in chiaro e scuro con controllo di leggibilità, installer candidato 1.1.0 come file della run con SHA-256 e audit completo",
   "Nessuna release e mai il PC dell'utente"
  ],
@@ -89,7 +89,7 @@
   ],
   [
    "Test automatici",
-   "1.1.0: 556 logica + 145 presentazione + 122 audit verdi su Linux; Windows x64 con installer e ARM64 verdi (run 51436179221); schermate finali in chiaro/scuro: dopo la revisione",
+   "1.1.0: 559 logica + 148 presentazione + 122 audit verdi su Linux; Windows x64 con installer e ARM64 verdi (run 51439511598); schermate finali in chiaro/scuro: dopo la revisione",
    120,
    70,
    "run"

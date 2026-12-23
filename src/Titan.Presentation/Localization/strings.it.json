@@ -1086,5 +1086,7 @@
  "op.reversible-history": "Reversibile da Cronologia › Annulla.",
  "cleaner.permanent-note": "I file vanno prima in quarantena; dopo un’ultima conferma vengono eliminati per sempre e non si potranno più ripristinare.",
  "files.report-stale": "Dopo l’analisi hai spostato {0} file: i totali e la mappa li contano ancora. Premi «Analizza cartella» per aggiornarli.",
- "reason.fs.not-a-folder": "Al posto della cartella ora c’è un file con lo stesso nome: saltato"
+ "reason.fs.not-a-folder": "Al posto della cartella ora c’è un file con lo stesso nome: saltato",
+ "history.count-partial": "{0} riusciti (elenco più vecchio di quello che TITAN legge qui)",
+ "history.list-too-old": "Troppo vecchia per annullarla da qui: dopo ci sono state molte altre modifiche e l’elenco completo non è più letto"
 }

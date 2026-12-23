@@ -236,7 +236,7 @@ public abstract partial class PageViewModel : ObservableObject
 
     /// <summary>What the menu can do for this row, with the reason for each greyed entry.</summary>
     public ItemCapabilities ItemCapabilitiesFor(object? item) =>
-        ItemActions.Capabilities(S.Policy, S.FileSystem, PathsOf(item).FirstOrDefault(), ItemScope ?? S.Locations.CurrentUserProfile);
+        ItemActions.Capabilities(S.Policy, S.FileSystem, PathsOf(item).FirstOrDefault(), ItemScope ?? S.Locations.CurrentUserProfile, S.Quarantine.Root);
 
     /// <summary>
     /// The checks behind a row's menu touch the disk (a sleeping external drive can take seconds to answer): they run off the
@@ -314,7 +314,7 @@ public abstract partial class PageViewModel : ObservableObject
         }
 
         // The preview probes every chosen file (reparse points, links, identity): off the window's thread.
-        var planned = await OffUiAsync("items.preview", () => ItemActions.PlanQuarantine(S.Policy, S.FileSystem, scope, paths, S.Clock.Now));
+        var planned = await OffUiAsync("items.preview", () => ItemActions.PlanQuarantine(S.Policy, S.FileSystem, scope, paths, S.Clock.Now, S.Quarantine.Root));
         if (planned.Value is not { } plan)
         {
             Status = Format.Reason(planned.Code);
@@ -339,6 +339,10 @@ public abstract partial class PageViewModel : ObservableObject
         {
             var done = report.Outcomes.Where(o => o.Status == ActionStatus.Succeeded).Select(o => o.ActionId).ToHashSet(StringComparer.Ordinal);
             OnItemsRemoved(plan.Actions.Where(a => done.Contains(a.Id)).Select(a => a.Target).ToList());
+            if (report.Succeeded < report.Outcomes.Count)
+            {
+                Status += ReasonsText(report); // why the others stayed (in use, changed meanwhile…), never hidden
+            }
         }
     }
 

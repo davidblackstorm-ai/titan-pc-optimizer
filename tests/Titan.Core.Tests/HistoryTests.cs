@@ -10,6 +10,21 @@ public sealed class HistoryTests
         new(new DateTimeOffset(2026, 12, 22, 10, min, 0, TimeSpan.Zero), module, evt, op, target, outcome, detail, "-", "-");
 
     [Fact]
+    public void An_operation_whose_start_was_not_read_is_marked_incomplete()
+    {
+        var log = new[]
+        {
+            E(3, "rename", "action.RenameFile", "d", "Succeeded:ok", @"C:\Users\D\r\1.txt", @"C:\Users\D\r\0.txt"),
+            E(4, "rename", "operation.start", "e", "approved", detail: "Batch rename"),
+            E(4, "rename", "action.RenameFile", "e", "Succeeded:ok", @"C:\Users\D\s\1.txt", @"C:\Users\D\s\0.txt"),
+        };
+
+        var h = HistoryService.Build(log);
+        Assert.False(h.Single(x => x.OperationId == "d").Complete);
+        Assert.True(h.Single(x => x.OperationId == "e").Complete);
+    }
+
+    [Fact]
     public void Operations_are_read_back_newest_first_with_what_can_be_undone()
     {
         var log = new[]

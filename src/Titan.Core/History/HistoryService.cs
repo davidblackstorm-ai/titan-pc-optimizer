@@ -36,6 +36,12 @@ public sealed record HistoryEntry(string OperationId, string Module, DateTimeOff
 
     public int SucceededCount => Actions.Count(a => a.Succeeded);
 
+    /// <summary>
+    /// False when the start of this operation is older than the part of the log that was read: its list of actions may be
+    /// missing some, so an undo planned from it (names, startup entries) would put back only part of it.
+    /// </summary>
+    public bool Complete { get; init; } = true;
+
     public UndoKind Undo => Undone || SucceededCount == 0 ? UndoKind.None : Actions.Where(a => a.Succeeded).Select(a => a.Kind).FirstOrDefault() switch
     {
         nameof(ActionKind.QuarantineFile) or nameof(ActionKind.QuarantinePlugin) => UndoKind.RestoreFromQuarantine,
@@ -84,7 +90,7 @@ public static class HistoryService
             }
 
             var title = start?.Detail is { } d ? d.Split(';')[0] : g.First().Module;
-            list.Add(new HistoryEntry(g.Key, g.First().Module, (start ?? g.First()).TimestampUtc, title, actions, undone.Contains(g.Key)));
+            list.Add(new HistoryEntry(g.Key, g.First().Module, (start ?? g.First()).TimestampUtc, title, actions, undone.Contains(g.Key)) { Complete = start is not null });
         }
 
         // Studio Mode tuning: logged as «studio.apply» (ok, studio.applied); undone by a later successful «studio.revert».
