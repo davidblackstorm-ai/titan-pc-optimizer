@@ -19,12 +19,40 @@ public static class GridFilter
 
     public static void SetText(DependencyObject d, string value) => d?.SetValue(TextProperty, value);
 
+    /// <summary>Typing waits this long before the list is filtered again: a long list is filtered once, not at every key.</summary>
+    public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(150);
+
+    private static readonly DependencyProperty TimerProperty = DependencyProperty.RegisterAttached(
+        "Timer", typeof(System.Windows.Threading.DispatcherTimer), typeof(GridFilter), new PropertyMetadata(null));
+
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is ItemsControl list)
+        if (d is not ItemsControl list)
         {
-            Apply(list, e.NewValue as string);
+            return;
         }
+
+        // Emptying the box shows every row again at once; typed words wait for a short pause.
+        if (string.IsNullOrWhiteSpace(e.NewValue as string))
+        {
+            (list.GetValue(TimerProperty) as System.Windows.Threading.DispatcherTimer)?.Stop();
+            Apply(list, null);
+            return;
+        }
+
+        if (list.GetValue(TimerProperty) is not System.Windows.Threading.DispatcherTimer timer)
+        {
+            timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Input, list.Dispatcher) { Interval = Debounce };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                Apply(list, GetText(list));
+            };
+            list.SetValue(TimerProperty, timer);
+        }
+
+        timer.Stop();
+        timer.Start();
     }
 
     internal static void Apply(ItemsControl list, string? text)

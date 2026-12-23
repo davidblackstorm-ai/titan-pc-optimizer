@@ -226,6 +226,18 @@ public sealed class WindowsShellLauncher : VoltMachyne.Titan.Core.Items.IShellLa
         return Start(new ProcessStartInfo(explorer, args) { UseShellExecute = false });
     }
 
+    public bool Properties(string canonicalPath)
+    {
+        var c = WindowsPath.Canonicalize(canonicalPath);
+        if (!c.Allowed || c.CanonicalPath is null || !(File.Exists(c.CanonicalPath) || Directory.Exists(c.CanonicalPath)))
+        {
+            return false;
+        }
+
+        // SHOP_FILEPATH: the shell's own property sheet; it opens without blocking and TITAN changes nothing.
+        return VoltMachyne.Titan.Platform.Windows.Native.NativeMethods.SHObjectProperties(IntPtr.Zero, 0x2, c.CanonicalPath, null);
+    }
+
     private static bool Start(ProcessStartInfo psi)
     {
         try

@@ -125,9 +125,12 @@ public sealed class QuarantineTextConverter : IValueConverter
             return string.Empty;
         }
 
-        return parameter as string == "by"
-            ? Loc.T(q.Source switch { "plugins" => "quarantine.by-plugins", "duplicates" => "quarantine.by-duplicates", _ => "quarantine.by-files" })
-            : q.OriginalPath[(q.OriginalPath.LastIndexOf('\\') + 1)..];
+        return parameter as string switch
+        {
+            "by" => Loc.T(q.Source switch { "plugins" => "quarantine.by-plugins", "duplicates" => "quarantine.by-duplicates", _ => "quarantine.by-files" }),
+            "why" => VoltMachyne.Titan.Presentation.ViewModels.QuarantineReason.Text(q.Source),
+            _ => q.OriginalPath[(q.OriginalPath.LastIndexOf('\\') + 1)..],
+        };
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
@@ -162,4 +165,20 @@ public sealed class KeyTextConverter : IMultiValueConverter
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => [];
+}
+
+/// <summary>A program's install date as Windows stores it (yyyyMMdd), shown as a date in the user's language.</summary>
+public sealed class InstallDateConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => Format.InstallDate(value as string);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>True when the value is a text that is not empty (a button that needs a folder is greyed out without one).</summary>
+public sealed class HasTextConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is string { Length: > 0 } s && !string.IsNullOrWhiteSpace(s);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

@@ -54,6 +54,43 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(HasUnreadExclusions));
     }
 
+    /// <summary>What the user types as a new rule: a folder («D:\Musica»), a file type («.wav» or «*.wav») or a wildcard («D:\Progetti\**\render»).</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    private string _newExclusion = string.Empty;
+
+    /// <summary>Adding a rule only makes TITAN leave more alone: it changes no file, so it needs no confirmation.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    public void AddExclusion()
+    {
+        var rule = VoltMachyne.Titan.Core.Exclusions.ExclusionRule.Parse(NewExclusion);
+        if (rule is null)
+        {
+            Status = Loc.T("settings.exclusion-not-understood");
+            return;
+        }
+
+        if (!S.Policy.Exclusions.Add(rule))
+        {
+            Status = Loc.T("settings.exclusion-already");
+            return;
+        }
+
+        S.Audit.Write("exclusions", "exclusion.add", "ok", target: rule.Pattern);
+        NewExclusion = string.Empty;
+        Status = Loc.T("settings.exclusion-added");
+    }
+
+    /// <summary>Picks a folder to leave alone, with Windows' own folder window.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    public void PickExclusionFolder()
+    {
+        if (S.Dialogs.PickFolder(Loc.T("settings.exclusion-pick")) is { Length: > 0 } f)
+        {
+            NewExclusion = f;
+            AddExclusion();
+        }
+    }
+
     /// <summary>Taking a rule away only makes TITAN look there again: it changes no file, so it needs no confirmation.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     public void RemoveExclusion(ExclusionRow? row)

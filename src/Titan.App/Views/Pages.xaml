@@ -11,6 +11,9 @@
   <ContextMenu x:Key="ItemMenu" x:Shared="False" DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
     <MenuItem Header="{l:Tr items.open}" Command="{Binding OpenItemCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.open}" />
     <MenuItem Header="{l:Tr items.reveal}" Command="{Binding RevealItemCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.reveal}" />
+    <MenuItem Header="{l:Tr items.copy-path}" Command="{Binding CopyItemPathCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.copy-path}" />
+    <MenuItem Header="{l:Tr items.copy-name}" Command="{Binding CopyItemNameCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.copy-name}" />
+    <MenuItem Header="{l:Tr items.properties}" Command="{Binding ItemPropertiesCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.properties}" />
     <Separator />
     <MenuItem Header="{l:Tr items.quarantine}" Command="{Binding QuarantineItemCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
               IsEnabled="{Binding CanModify}" l:Why.Text="{Binding ReadOnlyReason}" ToolTip="{Binding ReadOnlyReason}" AutomationProperties.Name="{l:Tr items.quarantine}" />
@@ -87,6 +90,8 @@
   <l:VisibleConverter x:Key="Visible" />
   <l:AllChoiceConverter x:Key="AllChoiceText" />
   <l:KeyTextConverter x:Key="KeyText" />
+  <l:InstallDateConverter x:Key="InstallDate" />
+  <l:HasTextConverter x:Key="HasText" />
   <!-- Filter lists: the «every value» entry is stored as «*» and shown as «Tutti» / «All». -->
   <DataTemplate x:Key="AllChoice">
     <TextBlock Text="{Binding Converter={StaticResource AllChoiceText}}" />
@@ -371,6 +376,7 @@
                       <DataGridTextColumn Header="{l:Tr cleaner.col-size}" Binding="{Binding Size, Converter={StaticResource Bytes}}" Width="Auto" SortMemberPath="Size" />
                       <DataGridTextColumn Header="{l:Tr quarantine.col-date}" Binding="{Binding QuarantinedUtc, Converter={StaticResource Date}}" Width="Auto" SortMemberPath="QuarantinedUtc" />
                       <DataGridTextColumn Header="{l:Tr quarantine.col-by}" Binding="{Binding Converter={StaticResource QuarantineText}, ConverterParameter=by}" Width="Auto" />
+                      <DataGridTextColumn Header="{l:Tr quarantine.col-why}" Binding="{Binding Converter={StaticResource QuarantineText}, ConverterParameter=why}" Width="2*" MinWidth="120" ElementStyle="{StaticResource Cell.Wrap}" />
                     </DataGrid.Columns>
                   </DataGrid>
                 </StackPanel>
@@ -408,7 +414,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="{l:Tr cleaner.col-size}" Binding="{Binding SizeText}" Width="1.5*" MinWidth="100" ElementStyle="{StaticResource Cell.Wrap}" />
+                <DataGridTextColumn Header="{l:Tr cleaner.col-size}" Binding="{Binding SizeText}" SortMemberPath="Bytes" Width="1.5*" MinWidth="100" ElementStyle="{StaticResource Cell.Wrap}" />
                 <DataGridTemplateColumn Header="{l:Tr cleaner.col-risk}" Width="Auto">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
@@ -618,6 +624,8 @@
           </WrapPanel>
           <TextBlock Text="{Binding Folder}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
           <TextBlock Text="{Binding ReportText}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8" />
+          <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"
+                     Visibility="{Binding ProgressText, Converter={StaticResource Visible}}" />
           <Grid Margin="0,4,0,4" Visibility="{Binding Children.Count, Converter={StaticResource Visible}}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -642,6 +650,28 @@
             </DataGrid.Columns>
           </DataGrid>
           <TextBlock Text="{l:Tr list.empty}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8" Visibility="{Binding Children.Count, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+          <TextBlock Text="{l:Tr files.by-type}" FontWeight="SemiBold" Margin="0,4,0,4" Visibility="{Binding CategoryRows.Count, Converter={StaticResource Visible}}" />
+          <DataGrid ItemsSource="{Binding CategoryRows}" AutomationProperties.Name="{l:Tr files.by-type}" MaxHeight="260" Visibility="{Binding CategoryRows.Count, Converter={StaticResource Visible}}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:Tr files.col-type}" Binding="{Binding Name}" Width="2*" MinWidth="120" ElementStyle="{StaticResource Cell.Wrap}" />
+              <DataGridTextColumn Header="{l:Tr cleaner.col-size}" Binding="{Binding Bytes, Converter={StaticResource Bytes}}" SortMemberPath="Bytes" Width="Auto" MinWidth="90" />
+              <DataGridTemplateColumn Header="{l:Tr files.col-share}" SortMemberPath="Percent" Width="2*" MinWidth="140">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,2">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="8" VerticalAlignment="Center" Focusable="False" AutomationProperties.Name="{Binding PercentText}" />
+                      <TextBlock Grid.Column="1" Text="{Binding PercentText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="#" Binding="{Binding Files}" SortMemberPath="Files" Width="Auto" MinWidth="60" />
+            </DataGrid.Columns>
+          </DataGrid>
           <TextBlock Text="{l:Tr files.largest-files}" FontWeight="SemiBold" Margin="0,4,0,4" />
           <WrapPanel>
             <TextBlock Text="{l:Tr files.filter-hint}" VerticalAlignment="Center" Margin="0,0,8,8" />
@@ -673,8 +703,12 @@
           </WrapPanel>
           <WrapPanel>
             <Button Style="{StaticResource Button.Primary}" Command="{Binding FindDuplicatesCommand}" Content="{l:Tr files.find-duplicates}" AutomationProperties.Name="{l:Tr files.find-duplicates}" />
+            <Button Command="{Binding QuarantineSelectedGroupsCommand}" Content="{l:Tr files.quarantine-groups}" IsEnabled="{Binding CanModify}" l:Why.Text="{Binding ReadOnlyReason}"
+                    AutomationProperties.Name="{l:Tr files.quarantine-groups}" />
             <Button Command="{Binding RecycleSelectedCommand}" Content="{l:Tr files.recycle}" AutomationProperties.Name="{l:Tr files.recycle}" />
           </WrapPanel>
+          <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite"
+                     Visibility="{Binding ProgressText, Converter={StaticResource Visible}}" />
           <TextBlock Text="{Binding DuplicatesText}" Style="{StaticResource Text.Muted}" Margin="0,0,0,6" />
           <WrapPanel Visibility="{Binding Groups.Count, Converter={StaticResource Visible}}" Margin="0,0,0,6">
             <TextBlock Text="{l:Tr files.keep-rule}" VerticalAlignment="Center" Margin="0,0,8,8" />
@@ -1013,12 +1047,18 @@
               <DataGridTextColumn Header="{l:Tr utilities.publisher}" Binding="{Binding Publisher}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr utilities.version}" Binding="{Binding Version}" Width="Auto" />
               <DataGridTextColumn Header="{l:Tr cleaner.col-size}" Binding="{Binding SizeBytes, Converter={StaticResource Bytes}}" Width="Auto" />
+              <DataGridTextColumn Header="{l:Tr utilities.installed-on}" Binding="{Binding InstallDate, Converter={StaticResource InstallDate}}" SortMemberPath="InstallDate" Width="Auto" MinWidth="90" />
               <DataGridTemplateColumn Header="{l:Tr ui.col-action}" Width="Auto">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                    <Button Content="{l:Tr utilities.open-folder}" Margin="0,0,6,0" Padding="8,3" MinHeight="26" AutomationProperties.Name="{l:Tr utilities.open-folder}"
+                            IsEnabled="{Binding InstallLocation, Converter={StaticResource HasText}}" l:Why.Text="{l:Tr utilities.no-install-folder}"
+                            Command="{Binding DataContext.OpenInstallFolderCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
                     <Button Content="{l:Tr utilities.uninstall}" Margin="0" Padding="8,3" MinHeight="26" AutomationProperties.Name="{l:Tr utilities.uninstall}"
                             Visibility="{Binding DataContext.ExperimentalOn, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource Visible}}"
                             Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                    </StackPanel>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
@@ -1385,6 +1425,12 @@
                       AutomationProperties.Name="{Binding ProtectionsButtonText}" />
             </StackPanel>
           </Border>
+          <TextBlock Text="{l:Tr settings.exclusion-add-hint}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,6,0,4" />
+          <WrapPanel>
+            <TextBox Text="{Binding NewExclusion, UpdateSourceTrigger=PropertyChanged}" Width="320" Margin="0,0,8,8" AutomationProperties.Name="{l:Tr settings.exclusion-add-hint}" ToolTip="{l:Tr settings.exclusion-add-hint}" />
+            <Button Content="{l:Tr settings.exclusion-add}" Command="{Binding AddExclusionCommand}" AutomationProperties.Name="{l:Tr settings.exclusion-add}" />
+            <Button Content="{l:Tr settings.exclusion-pick}" Command="{Binding PickExclusionFolderCommand}" AutomationProperties.Name="{l:Tr settings.exclusion-pick}" />
+          </WrapPanel>
           <TextBlock Text="{Binding UnreadExclusionsText}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource Brush.Warning}"
                      Visibility="{Binding HasUnreadExclusions, Converter={StaticResource Visible}}" />
           <TextBlock Text="{l:Tr settings.exclusions-empty}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,6,0,0"

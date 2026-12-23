@@ -204,6 +204,16 @@ public sealed partial class FilesViewModel : PageViewModel
 
     public ObservableCollection<CategorySize> Categories { get; } = [];
 
+    /// <summary>Space by type of file («Per tipo»), with the translated name and the share of the folder.</summary>
+    public ObservableCollection<CategoryRow> CategoryRows { get; } = [];
+
+    /// <summary>How many of the largest files the analysis keeps.</summary>
+    public const int LargestCount = 100;
+
+    /// <summary>Live progress of the analysis or of the duplicate search (at most a few updates a second).</summary>
+    [ObservableProperty]
+    private string _progressText = string.Empty;
+
     /// <summary>Groups shown on screen, 50 at a time: a long list would make the window heavy on a weak PC.</summary>
     public ObservableCollection<DuplicateGroupRow> Groups { get; } = [];
 
@@ -336,7 +346,8 @@ public sealed partial class FilesViewModel : PageViewModel
         {
             var analyzer = new StorageAnalyzer(S.FileSystem, S.Governor, S.Locations.AppDataRoot);
             var token = BeginWork();
-            var r = await S.Sentinel.RunAsync("files.analyzer", ct => Task.Run(() => analyzer.AnalyzeAsync(root, 25, null, ct), ct), TimeSpan.FromMinutes(30), token, pausable: true);
+            var progress = new ThrottledProgress<long>(n => ProgressText = Loc.F("files.analyze-progress", n.ToString("N0", Loc.Instance.Culture)));
+            var r = await S.Sentinel.RunAsync("files.analyzer", ct => Task.Run(() => analyzer.AnalyzeAsync(root, LargestCount, progress, ct), ct), TimeSpan.FromMinutes(30), token, pausable: true);
             Report = r.Value;
             _movedSinceReport = 0;
             _analyzedRoot = r.Ok ? root : null;
@@ -344,11 +355,15 @@ public sealed partial class FilesViewModel : PageViewModel
             _allLargest = [.. r.Value?.LargestFiles ?? []];
             ApplyLargestFilter();
             PerformanceViewModel.Fill(Categories, r.Value?.Categories ?? []);
+            var total = Math.Max(1, r.Value?.TotalBytes ?? 1);
+            PerformanceViewModel.Fill(CategoryRows, (r.Value?.Categories ?? []).OrderByDescending(c => c.Bytes).Select(c => new CategoryRow(
+                Loc.Has(Loc.Instance.Language, "files.type." + c.Category) ? Loc.T("files.type." + c.Category) : c.Category, c.Bytes, c.Files, Math.Round(100.0 * c.Bytes / total, 1))));
             Status = r.Ok ? string.Empty : Format.Reason(r.Code);
             OnPropertyChanged(nameof(ReportText));
         }
         finally
         {
+            ProgressText = string.Empty;
             EndWork();
             IsBusy = false;
         }
@@ -372,7 +387,8 @@ public sealed partial class FilesViewModel : PageViewModel
         {
             var finder = new DuplicateFinder(S.FileSystem, S.Policy, S.Governor);
             var token = BeginWork();
-            var r = await S.Sentinel.RunAsync("files.duplicates", ct => Task.Run(() => finder.ScanAsync(root, Math.Max(1, MinSizeKb) * 1024, VerifyBytes, null, ct), ct), TimeSpan.FromMinutes(60), token, pausable: true);
+            var progress = new ThrottledProgress<string>(p => ProgressText = Loc.F("files.duplicates-progress", p));
+            var r = await S.Sentinel.RunAsync("files.duplicates", ct => Task.Run(() => finder.ScanAsync(root, Math.Max(1, MinSizeKb) * 1024, VerifyBytes, progress, ct), ct), TimeSpan.FromMinutes(60), token, pausable: true);
             _allGroups = (r.Value?.Groups ?? []).Select(g => new DuplicateGroupRow(g)).ToList();
             _duplicatesRoot = r.Ok ? root : null;
             PerformanceViewModel.Fill(Groups, _allGroups.Take(GroupsPageSize));
@@ -382,9 +398,26 @@ public sealed partial class FilesViewModel : PageViewModel
         }
         finally
         {
+            ProgressText = string.Empty;
             EndWork();
             IsBusy = false;
         }
+    }
+
+    /// <summary>Moves the non-kept copies of the selected groups to TITAN's quarantine (restorable from «Quarantena» and «Cronologia»).</summary>
+    [RelayCommand]
+    public Task QuarantineSelectedGroupsAsync()
+    {
+        var chosen = Groups.Where(g => g.IsSelected).ToList();
+        if (_duplicatesRoot is null || chosen.Count == 0)
+        {
+            Status = Loc.T("files.select-groups");
+            return Task.CompletedTask;
+        }
+
+        // The kept copy is never in the list; the «always one copy» guard of the quarantine path checks the disk again.
+        var paths = chosen.SelectMany(g => g.Group.Files.Select(f => f.Path).Where(p => !p.Equals(g.Keep, StringComparison.OrdinalIgnoreCase))).ToList();
+        return QuarantineItemAsync(paths);
     }
 
     /// <summary>Sends the non-kept copies of the selected groups to the Recycle Bin (restorable from there).</summary>
@@ -422,6 +455,70 @@ public sealed partial class FilesViewModel : PageViewModel
 
             OnPropertyChanged(nameof(DuplicatesText));
             OnPropertyChanged(nameof(HasMoreGroups));
+        }
+    }
+}
+
+/// <summary>One row of «Per tipo»: the translated type, its size, how many files and the share of the analysed folder.</summary>
+public sealed record CategoryRow(string Name, long Bytes, int Files, double Percent)
+{
+    public string PercentText => Percent.ToString("0.#", Loc.Instance.Culture) + " %";
+}
+
+/// <summary>
+/// Progress that reaches the window at most every 250 ms (the last value always wins): a scan of a million files never
+/// floods the window's thread with updates.
+/// </summary>
+public sealed class ThrottledProgress<T> : IProgress<T>
+{
+    private readonly Action<T> _show;
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
+    private readonly long _intervalTicks;
+    private long _lastTicks;
+    private readonly object _gate = new();
+    private T? _latest;
+    private int _posted;
+
+    public ThrottledProgress(Action<T> show, TimeSpan? interval = null)
+    {
+        _show = show;
+        _intervalTicks = (long)((interval ?? TimeSpan.FromMilliseconds(250)).TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
+        _lastTicks = System.Diagnostics.Stopwatch.GetTimestamp() - _intervalTicks;
+    }
+
+    public void Report(T value)
+    {
+        lock (_gate)
+        {
+            _latest = value;
+        }
+
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (now - Interlocked.Read(ref _lastTicks) < _intervalTicks || Interlocked.Exchange(ref _posted, 1) == 1)
+        {
+            return;
+        }
+
+        Interlocked.Exchange(ref _lastTicks, now);
+        void Show(object? _)
+        {
+            Interlocked.Exchange(ref _posted, 0);
+            T v;
+            lock (_gate)
+            {
+                v = _latest!;
+            }
+
+            _show(v);
+        }
+
+        if (_ui is null)
+        {
+            Show(null);
+        }
+        else
+        {
+            _ui.Post(Show, null);
         }
     }
 }

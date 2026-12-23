@@ -56,6 +56,19 @@ public sealed partial class UtilitiesViewModel : PageViewModel
     }
 
     [RelayCommand]
+    public async Task OpenInstallFolder(InstalledProgram? p)
+    {
+        if (p?.InstallLocation is not { Length: > 0 } dir)
+        {
+            Status = Loc.T("utilities.no-install-folder");
+            return;
+        }
+
+        // File Explorer only shows the folder: nothing is opened, run or changed.
+        await RevealItem(dir);
+    }
+
+    [RelayCommand]
     public async Task Uninstall(InstalledProgram? p)
     {
         if (p is null)

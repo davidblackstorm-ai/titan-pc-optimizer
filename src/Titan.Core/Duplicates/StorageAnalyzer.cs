@@ -103,7 +103,7 @@ public sealed class StorageAnalyzer
                 largest.Dequeue();
             }
 
-            if (files % 5000 == 0)
+            if (files % 1000 == 0)
             {
                 progress?.Report(files);
             }

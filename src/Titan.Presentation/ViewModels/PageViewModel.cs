@@ -306,6 +306,47 @@ public abstract partial class PageViewModel : ObservableObject
         Status = ok ? string.Empty : Loc.T("items.open-failed");
     }
 
+    /// <summary>«Copia percorso»: the full path of the row, for an e-mail or a forum post. Changes nothing.</summary>
+    [RelayCommand]
+    public void CopyItemPath(object? item)
+    {
+        var path = PathsOf(item).FirstOrDefault();
+        if (path is not null)
+        {
+            Status = S.Dialogs.CopyText(path) ? Loc.F("items.copied", path) : Loc.T("plugins.copy-failed");
+        }
+    }
+
+    /// <summary>«Copia nome»: only the file or folder name.</summary>
+    [RelayCommand]
+    public void CopyItemName(object? item)
+    {
+        var path = PathsOf(item).FirstOrDefault();
+        if (path is not null)
+        {
+            var name = path.TrimEnd('\\')[(path.TrimEnd('\\').LastIndexOf('\\') + 1)..];
+            Status = S.Dialogs.CopyText(name) ? Loc.F("items.copied", name) : Loc.T("plugins.copy-failed");
+        }
+    }
+
+    /// <summary>«Proprietà»: Windows' own window for the file (size, dates, security). TITAN changes nothing there.</summary>
+    [RelayCommand]
+    public async Task ItemProperties(object? item)
+    {
+        var path = PathsOf(item).FirstOrDefault();
+        if (path is null)
+        {
+            return;
+        }
+
+        var (c, ok) = await Task.Run(() =>
+        {
+            var c = WindowsPath.Canonicalize(path);
+            return (c, c.Allowed && c.CanonicalPath is not null && S.Shell.Properties(c.CanonicalPath));
+        });
+        Status = !c.Allowed ? Format.Reason(c.ReasonCode) : ok ? string.Empty : Loc.T("items.open-failed");
+    }
+
     [RelayCommand]
     public async Task QuarantineItemAsync(object? item)
     {

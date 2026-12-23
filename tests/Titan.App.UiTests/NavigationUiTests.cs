@@ -345,7 +345,12 @@ public sealed class GridFilterTests
             Assert.True(all > 1);
             var box = RenderTests.Descendants<TextBox>(root).Single(b => b.Name == "StartupFilter");
             var grid = RenderTests.Descendants<DataGrid>(root).First(g => ReferenceEquals(g.ItemsSource, perf.Startup));
+            box.Text = "C";
+            box.Text = "Ch";
             box.Text = "Chat";
+            await UiThread.Settle();
+            Assert.Equal(all, grid.Items.Count); // still typing: the list is filtered after a short pause, not at every key
+            await Task.Delay(VoltMachyne.Titan.App.Infrastructure.GridFilter.Debounce * 3);
             await UiThread.Settle();
             Assert.Single(grid.Items.Cast<object>());
             Assert.Equal(all, perf.Startup.Count); // the list itself is untouched

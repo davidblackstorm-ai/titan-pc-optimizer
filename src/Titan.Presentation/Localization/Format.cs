@@ -32,6 +32,27 @@ public static class Format
 
     public static string Date(DateTimeOffset? d) => d is null ? "—" : d.Value.ToLocalTime().ToString("g", Loc.Instance.Culture);
 
+    /// <summary>
+    /// The «InstallDate» of a program as Windows stores it (yyyyMMdd, sometimes with dashes or slashes): shown as a date in the
+    /// user's language, «—» when missing or not a date (never a guess).
+    /// </summary>
+    public static string InstallDate(string? raw)
+    {
+        var t = raw?.Trim() ?? string.Empty;
+        string[] forms = ["yyyyMMdd", "yyyy-MM-dd", "yyyy/MM/dd", "M/d/yyyy", "d.M.yyyy"];
+        return DateTime.TryParseExact(t, forms, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) && d.Year is > 1990 and < 2200
+            ? d.ToString("d", Loc.Instance.Culture)
+            : "—";
+    }
+
+    /// <summary>The same date as a sortable number (yyyyMMdd), 0 when missing.</summary>
+    public static int InstallDateKey(string? raw)
+    {
+        var t = raw?.Trim() ?? string.Empty;
+        string[] forms = ["yyyyMMdd", "yyyy-MM-dd", "yyyy/MM/dd", "M/d/yyyy", "d.M.yyyy"];
+        return DateTime.TryParseExact(t, forms, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.Year * 10000 + d.Month * 100 + d.Day : 0;
+    }
+
     /// <summary>Localized text for a reason/refusal code; unknown codes are shown verbatim (still meaningful in logs).</summary>
     public static string Reason(string code) => Loc.Has(Loc.Instance.Language, "reason." + code) ? Loc.T("reason." + code) : code;
 }

@@ -163,6 +163,9 @@ public interface IShellLauncher
     bool Open(string canonicalPath);
 
     bool Reveal(string canonicalPath);
+
+    /// <summary>Windows' own «Proprietà» window of the file or folder (read-only for TITAN: the user decides there).</summary>
+    bool Properties(string canonicalPath) => false;
 }
 
 /// <summary>Used by the demo and the tests: records the request, starts nothing.</summary>
@@ -179,6 +182,12 @@ public sealed class RecordingShellLauncher : IShellLauncher
     public bool Reveal(string canonicalPath)
     {
         Calls.Add(("reveal", canonicalPath));
+        return true;
+    }
+
+    public bool Properties(string canonicalPath)
+    {
+        Calls.Add(("properties", canonicalPath));
         return true;
     }
 }
