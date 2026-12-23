@@ -215,4 +215,53 @@ public sealed class PageOneThingAtATimeTests
         Assert.Equal(before, d.Log.Count); // no confirmation for files already back home
         Assert.Empty(c.QuarantineItems);
     });
+
+    [Theory]
+    [InlineData("x_", "")]
+    [InlineData("", "_v2")]
+    public Task A_prefix_or_suffix_over_the_limit_is_never_added_twice(string prefix, string suffix) => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Pictures\Tantissime";
+        for (var i = 0; i < 5100; i++)
+        {
+            fs.AddFile(dir + $@"\f{i:D4}.jpg", 1);
+        }
+
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenamePrefix = prefix;
+        u.RenameSuffix = suffix;
+        for (var round = 0; round < 3; round++)
+        {
+            await u.PreviewRename();
+            await u.ApplyRename();
+        }
+
+        var names = fs.Enumerate(dir, false, CancellationToken.None).Select(e => e.Path[(dir.Length + 1)..]).ToList();
+        Assert.Equal(5100, names.Count);
+        Assert.All(names, n => Assert.Equal(prefix + "f" + n.Substring(prefix.Length + 1, 4) + suffix + ".jpg", n));
+    });
+
+    [Fact]
+    public Task Checking_for_updates_while_the_programs_load_says_to_wait() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        var load = u.LoadProgramsAsync();
+        if (!load.IsCompleted)
+        {
+            await u.LoadUpgradesAsync();
+            Assert.Equal(Loc.T("page.busy-wait"), u.UpdatesStatus);
+        }
+
+        await load;
+        await u.LoadUpgradesAsync();
+        Assert.NotEqual(Loc.T("page.busy-wait"), u.UpdatesStatus);
+    });
 }

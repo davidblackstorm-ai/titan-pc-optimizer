@@ -93,7 +93,8 @@ public sealed partial class BackupViewModel : PageViewModel
             BackupResult r;
             try
             {
-                r = await S.Running.RunAsync(ct => engine.CreateAsync(Source, Destination, progress, ct));
+                var mine = BeginWork(); // «Interrompi» stops the copy: the backup's own files go, nothing else
+                r = await S.Running.RunAsync(ct => Linked(mine, ct, t => engine.CreateAsync(Source, Destination, progress, t)));
             }
             catch (OperationCanceledException)
             {
@@ -111,8 +112,16 @@ public sealed partial class BackupViewModel : PageViewModel
         }
         finally
         {
+            EndWork();
             IsBusy = false;
         }
+    }
+
+    /// <summary>Stopped by «Interrompi» on this page or by TITAN closing, whichever comes first.</summary>
+    private static async Task<T> Linked<T>(CancellationToken page, CancellationToken app, Func<CancellationToken, Task<T>> work)
+    {
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(page, app);
+        return await work(both.Token);
     }
 
     [RelayCommand]
@@ -124,11 +133,18 @@ public sealed partial class BackupViewModel : PageViewModel
         }
         try
         {
-            var r = await Task.Run(() => new BackupEngine(S.BackupIo) { Governor = S.Governor }.VerifyAsync(BackupFolder, CancellationToken.None));
+            var mine = BeginWork(); // a check of a slow or hung disk can be stopped, and closing TITAN stops it too
+            var folder = BackupFolder;
+            var r = await S.Running.RunAsync(ct => Linked(mine, ct, t => Task.Run(() => new BackupEngine(S.BackupIo) { Governor = S.Governor }.VerifyAsync(folder, t), t)));
             Status = r.Success ? Loc.F("backup.verify-ok", r.Checked) : Loc.F("backup.verify-bad", r.Missing.Count, r.Corrupted.Count);
+        }
+        catch (OperationCanceledException)
+        {
+            Status = Loc.T("op.cancelled");
         }
         finally
         {
+            EndWork();
             IsBusy = false;
         }
     }
@@ -172,7 +188,8 @@ public sealed partial class BackupViewModel : PageViewModel
             BackupResult r;
             try
             {
-                r = await S.Running.RunAsync(ct => new BackupEngine(S.BackupIo) { Governor = S.Governor }.RestoreAsync(BackupFolder, RestoreTarget, progress, ct));
+                var mine = BeginWork();
+                r = await S.Running.RunAsync(ct => Linked(mine, ct, t => new BackupEngine(S.BackupIo) { Governor = S.Governor }.RestoreAsync(BackupFolder, RestoreTarget, progress, t)));
             }
             catch (OperationCanceledException)
             {
@@ -186,6 +203,7 @@ public sealed partial class BackupViewModel : PageViewModel
         }
         finally
         {
+            EndWork();
             IsBusy = false;
         }
     }

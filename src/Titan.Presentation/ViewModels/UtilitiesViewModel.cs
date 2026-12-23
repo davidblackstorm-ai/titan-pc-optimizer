@@ -38,7 +38,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
     [RelayCommand]
     public async Task LoadProgramsAsync()
     {
-        if (!TryStartBusy(say: false))
+        if (!TryStartBusy())
         {
             return;
         }
@@ -86,10 +86,12 @@ public sealed partial class UtilitiesViewModel : PageViewModel
     [RelayCommand]
     public async Task LoadUpgradesAsync()
     {
-        if (!TryStartBusy(say: false))
+        if (!TryStartBusy())
         {
+            UpdatesStatus = Status; // the updates tab shows its own line
             return;
         }
+
         UpdatesStatus = Loc.T("utilities.winget-checking");
         try
         {
@@ -255,6 +257,10 @@ public sealed partial class UtilitiesViewModel : PageViewModel
 
     private string? _previewFolder;
 
+    // Names given by the batches already applied with this folder and rule: a new preview leaves them alone, so a
+    // folder over the limit is finished batch after batch and no file gets a prefix, suffix or number twice.
+    private (string Folder, RenameRule Rule, HashSet<string> Names)? _renamed;
+
     private bool SameRenameSetup(string folder, RenameRule rule) =>
         string.Equals(WindowsPath.Canonicalize(RenameFolder).CanonicalPath, folder, StringComparison.OrdinalIgnoreCase)
         && rule == new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
@@ -294,6 +300,9 @@ public sealed partial class UtilitiesViewModel : PageViewModel
             return;
         }
 
+        var done = _renamed is { } r0 && string.Equals(r0.Folder, folder, StringComparison.OrdinalIgnoreCase) && r0.Rule == rule
+            ? r0.Names.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ModuleResult<IReadOnlyList<RenamePreviewItem>> preview;
         try
         {
@@ -302,7 +311,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
                 var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
                 // Files the rule changes come first (by name), so a folder over the limit is finished by previewing again:
                 // the files already renamed never take the places of the ones still to do.
-                var listed = all.Where(e => !e.IsDirectory && !e.IsReparsePoint).ToList();
+                var listed = all.Where(e => !e.IsDirectory && !e.IsReparsePoint && !done.Contains(WindowsPath.GetFileName(e.Path))).ToList();
                 var changing = BatchRename.Preview(folder, listed.Select(e => WindowsPath.GetFileName(e.Path)).ToList(), rule)
                     .Where(p => !string.Equals(p.OldName, p.NewName, StringComparison.Ordinal))
                     .Select(p => p.OldName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -324,7 +333,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
 
                 var names = files.Select(e => WindowsPath.GetFileName(e.Path)).ToList();
                 // Folders, links and files beyond the first 5000: a new name may never take one of theirs.
-                var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Concat(allFiles.Skip(5000))
+                var others = all.Where(e => e.IsDirectory || e.IsReparsePoint || done.Contains(WindowsPath.GetFileName(e.Path))).Concat(allFiles.Skip(5000))
                     .Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
                 var scope = new OperationScope("rename", [folder]);
@@ -386,8 +395,12 @@ public sealed partial class UtilitiesViewModel : PageViewModel
             return;
         }
 
+        var rule = new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
         if (await ConfirmAndExecuteAsync(plan, "utilities.rename-title") is { Executed: true })
         {
+            var names = _renamed is { } r0 && string.Equals(r0.Folder, folder, StringComparison.OrdinalIgnoreCase) && r0.Rule == rule ? r0.Names : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            names.UnionWith(rows.Where(p => p.Changes).Select(p => p.NewName).Where(n => S.FileSystem.Probe(folder + "\\" + n) is not null));
+            _renamed = (folder, rule, names);
             RenamePreview.Clear();
         }
     }

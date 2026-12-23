@@ -528,6 +528,13 @@ public sealed class BackupEngine
             return new BackupResult(false, "backup.restore-target-not-empty", m, 0, 0);
         }
 
+        // Every entry is checked before anything is written, the target folder included: a tampered manifest is
+        // refused whole and leaves nothing behind.
+        if (m.Files.Any(f => f.Size < 0 || SafeJoin(target, f.RelativePath) is null || SafeJoin(Path.Combine(backupFolder, "data"), f.RelativePath) is null))
+        {
+            return new BackupResult(false, "backup.manifest-traversal", m, 0, 0);
+        }
+
         try
         {
             _io.CreateDirectory(target);
@@ -535,12 +542,6 @@ public sealed class BackupEngine
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new BackupResult(false, "backup.restore-failed", m, 0, 0);
-        }
-
-        // Every entry is checked before anything is written: a tampered manifest is refused whole.
-        if (m.Files.Any(f => SafeJoin(target, f.RelativePath) is null || SafeJoin(Path.Combine(backupFolder, "data"), f.RelativePath) is null))
-        {
-            return new BackupResult(false, "backup.manifest-traversal", m, 0, 0);
         }
 
         var verify = await VerifyAsync(backupFolder, cancellationToken).ConfigureAwait(false);
