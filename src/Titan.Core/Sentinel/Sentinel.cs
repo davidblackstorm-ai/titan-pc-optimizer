@@ -196,7 +196,10 @@ public sealed class SentinelEngine
             var h = Current(moduleId);
             if (h.State == CircuitState.Open)
             {
-                if (h.OpenedUtc is { } o && _time.GetUtcNow() - o >= Cooldown)
+                // A clock that went back (now before the opening) or a missing time never keeps a module off for longer
+                // than the cool-down: it gets its half-open trial.
+                var now = _time.GetUtcNow();
+                if (h.OpenedUtc is not { } o || now < o || now - o >= Cooldown)
                 {
                     _state.Modules[moduleId] = h with { State = CircuitState.HalfOpen };
                 }

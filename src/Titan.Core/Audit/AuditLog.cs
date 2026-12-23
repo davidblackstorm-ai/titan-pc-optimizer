@@ -88,6 +88,14 @@ public sealed class AuditLog : IAuditLog
         Directory.CreateDirectory(_dir);
         try
         {
+            _newestMonth = MonthFiles().Select(m => m.Month).DefaultIfEmpty(DateTime.MinValue).Max();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        try
+        {
             PruneOldMonths();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -110,28 +118,23 @@ public sealed class AuditLog : IAuditLog
     /// Deletes only this log's own monthly files ("audit-yyyy-MM.jsonl", exact name) older than <see cref="KeepMonths"/>
     /// months, inside the log folder; nothing else in the folder is touched.
     /// </summary>
+    /// <remarks>
+    /// Counted by files, never by the clock: a clock set a year ahead (or back) for one start never deletes the real months.
+    /// </remarks>
     private void PruneOldMonths()
     {
-        var now = _time.GetUtcNow();
-        var oldest = new DateTime(now.Year, now.Month, 1).AddMonths(-(KeepMonths - 1));
-        foreach (var f in Directory.EnumerateFiles(_dir, "audit-*.jsonl", SearchOption.TopDirectoryOnly))
+        foreach (var (_, f) in MonthFiles().Skip(KeepMonths))
         {
-            var name = Path.GetFileName(f);
-            if (name.Length == "audit-yyyy-MM.jsonl".Length
-                && DateTime.TryParseExact(name.AsSpan(6, 7), "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var month)
-                && month < oldest)
+            try
             {
-                try
-                {
-                    File.Delete(f);
-                }
-                catch (IOException)
-                {
-                    // In use or locked: try again at the next start.
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
+                File.Delete(f);
+            }
+            catch (IOException)
+            {
+                // In use or locked: try again at the next start.
+            }
+            catch (UnauthorizedAccessException)
+            {
             }
         }
     }
@@ -150,7 +153,32 @@ public sealed class AuditLog : IAuditLog
         }
     }
 
-    public string CurrentFile => Path.Combine(_dir, $"audit-{_time.GetUtcNow():yyyy-MM}.jsonl");
+    // The newest month that has a file: a clock that went back never writes into an older month (which would then look
+    // older than it is, be read last and pruned first).
+    private DateTime _newestMonth = DateTime.MinValue;
+
+    private DateTime CurrentMonth
+    {
+        get
+        {
+            var now = _time.GetUtcNow();
+            var m = new DateTime(now.Year, now.Month, 1);
+            return m > _newestMonth ? m : _newestMonth;
+        }
+    }
+
+    public string CurrentFile => Path.Combine(_dir, $"audit-{CurrentMonth:yyyy-MM}.jsonl");
+
+    /// <summary>This log's own monthly files (exact names only), newest first.</summary>
+    private IEnumerable<(DateTime Month, string Path)> MonthFiles() =>
+        Directory.EnumerateFiles(_dir, "audit-*.jsonl", SearchOption.TopDirectoryOnly)
+            .Select(f => (Name: Path.GetFileName(f), Path: f))
+            .Where(x => x.Name.Length == "audit-yyyy-MM.jsonl".Length)
+            .Select(x => (Ok: DateTime.TryParseExact(x.Name.AsSpan(6, 7), "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var m), Month: m, x.Path))
+            .Where(x => x.Ok)
+            .Select(x => (x.Month, x.Path))
+            .OrderByDescending(x => x.Month)
+            .ToList();
 
     public void Write(string module, string evt, string outcome, string? operationId = null, string? target = null, string? detail = null)
     {
@@ -161,6 +189,7 @@ public sealed class AuditLog : IAuditLog
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
             var entry = new AuditEntry(now, module, evt, operationId, target, outcome, detail, _lastHash, hash);
             var line = JsonSerializer.Serialize(entry, AtomicFile.JsonOptions).Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", string.Empty, StringComparison.Ordinal) + "\n";
+            _newestMonth = CurrentMonth;
             using (var fs = new FileStream(CurrentFile, FileMode.Append, FileAccess.Write, FileShare.Read))
             {
                 // A line torn by a power cut has no newline at its end: start on a fresh line so this entry is never glued to it.
@@ -195,13 +224,15 @@ public sealed class AuditLog : IAuditLog
     /// </summary>
     public IReadOnlyList<AuditEntry> ReadRecent(int max)
     {
-        if (max <= 0 || !File.Exists(CurrentFile))
+        if (max <= 0 || !Directory.Exists(_dir))
         {
             return [];
         }
 
+        // Newest month first, then the months before it until enough are found: the first of a month never empties
+        // «Cronologia» (and its «Annulla») of the days before.
         var list = new List<AuditEntry>(Math.Min(max, 1024));
-        foreach (var line in ReadLinesBackwards(CurrentFile))
+        foreach (var line in MonthFiles().Take(KeepMonths).SelectMany(m => ReadLinesBackwards(m.Path)))
         {
             if (string.IsNullOrWhiteSpace(line))
             {

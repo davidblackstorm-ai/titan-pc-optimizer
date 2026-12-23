@@ -65,6 +65,33 @@ public sealed class SentinelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_clock_set_back_never_keeps_a_module_off_across_a_restart()
+    {
+        var s = new SentinelEngine(StateFile, null, _time);
+        s.BeginSession();
+        for (var i = 0; i < 3; i++)
+        {
+            await s.RunAsync<int>("cleaner.scan", _ => throw new InvalidOperationException(), TimeSpan.FromSeconds(5));
+        }
+
+        Assert.Equal("sentinel.circuit-open", (await s.RunAsync("cleaner.scan", _ => Task.FromResult(1), TimeSpan.FromSeconds(5))).Code);
+        s.EndSession();
+        _time.Now = _time.Now.AddHours(-3); // the clock goes back
+        var again = new SentinelEngine(StateFile, null, _time);
+        again.BeginSession();
+        Assert.True((await again.RunAsync("cleaner.scan", _ => Task.FromResult(1), TimeSpan.FromSeconds(5))).Ok);
+    }
+
+    [Fact]
+    public async Task An_open_breaker_with_no_time_gets_its_trial()
+    {
+        File.WriteAllText(StateFile, """{"modules":{"cleaner.scan":{"state":"Open","openedUtc":null}}}""");
+        var s = new SentinelEngine(StateFile, null, _time);
+        s.BeginSession();
+        Assert.True((await s.RunAsync("cleaner.scan", _ => Task.FromResult(1), TimeSpan.FromSeconds(5))).Ok);
+    }
+
+    [Fact]
     public async Task A_hand_edited_state_file_with_an_empty_module_entry_never_breaks_the_module()
     {
         File.WriteAllText(StateFile, """{"modules":{"cleaner.scan":null}}""");

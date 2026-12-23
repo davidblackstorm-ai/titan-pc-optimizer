@@ -614,7 +614,52 @@ public sealed class JsonSettingsStore : ISettingsStore
 
         complete = ProtectionLists.All(n => lists.TryGetValue(n, out var l) && l.Whole);
         IReadOnlyList<string> Of(string n) => lists.TryGetValue(n, out var l) ? l.Items : [];
-        return new AppSettings { PathExclusions = Of("pathExclusions"), ProtectedPlugins = Of("protectedPlugins"), ProtectedPluginPaths = Of("protectedPluginPaths") };
+        return OtherSettingsThatRead(text) with { PathExclusions = Of("pathExclusions"), ProtectedPlugins = Of("protectedPlugins"), ProtectedPluginPaths = Of("protectedPluginPaths") };
+    }
+
+    /// <summary>
+    /// When the file is well-formed JSON and only some values are wrong («"theme": "Neon"», a date that is not a date),
+    /// every other setting is kept one by one: only the wrong values go back to their defaults (language, first run,
+    /// close-to-tray… never lost because of one bad value). Protection lists are taken by <see cref="Salvage"/> itself.
+    /// </summary>
+    private static AppSettings OtherSettingsThatRead(string text)
+    {
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(text, null, new System.Text.Json.JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip })
+                is not System.Text.Json.Nodes.JsonObject o)
+            {
+                return new AppSettings();
+            }
+
+            var good = new System.Text.Json.Nodes.JsonObject();
+            foreach (var (name, value) in o.ToList())
+            {
+                if (Array.Exists(ProtectionLists, n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) || good.Any(g => g.Key.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var one = new System.Text.Json.Nodes.JsonObject { [name] = value?.DeepClone() };
+                try
+                {
+                    _ = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(one.ToJsonString(), AtomicFile.JsonOptions);
+                    good[name] = value?.DeepClone();
+                }
+                catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or ArgumentException or InvalidOperationException or FormatException)
+                {
+                    // this one value goes back to its default
+                }
+            }
+
+            return System.Text.Json.JsonSerializer.Deserialize<AppSettings>(good.ToJsonString(), AtomicFile.JsonOptions) is { } v
+                ? AtomicFile.FillNulls(v, () => new AppSettings())
+                : new AppSettings();
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or ArgumentException or InvalidOperationException or FormatException)
+        {
+            return new AppSettings(); // not even well-formed: only the protection lists are taken
+        }
     }
 
     public event EventHandler<AppSettings>? Changed;

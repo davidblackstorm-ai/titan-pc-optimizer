@@ -648,9 +648,22 @@ public sealed class NullJsonTests : IDisposable
     }
 
     [Fact]
+    public void A_copied_or_misnamed_journal_is_set_aside_once_and_never_asks_again()
+    {
+        const string j = """{ "planId": "AAA", "moduleId": "cleaning", "title": "t", "startedUtc": "2026-12-01T00:00:00Z", "completed": [] }""";
+        Write("op-AAA.json", j);
+        Write("op-AAA - Copia.json", j);
+        Write("op-BBB.json", j); // its content names another plan
+        Assert.Equal("AAA", Assert.Single(OperationExecutor.FindInterrupted(_dir)).PlanId);
+        Assert.True(OperationExecutor.DismissInterrupted(_dir, "AAA"));
+        Assert.Empty(OperationExecutor.FindInterrupted(_dir)); // nothing comes back at the next start
+        Assert.True(File.Exists(Path.Combine(_dir, "op-AAA - Copia.json.stray")));
+    }
+
+    [Fact]
     public void A_journal_with_null_members_is_still_reported_as_interrupted()
     {
-        Write("op-1.json", """{ "planId": "p1", "moduleId": null, "title": null, "startedUtc": "2026-12-01T00:00:00Z", "completed": null }""");
+        Write("op-p1.json", """{ "planId": "p1", "moduleId": null, "title": null, "startedUtc": "2026-12-01T00:00:00Z", "completed": null }"""); // stored under its own name, as the executor does
         Write("op-2.json", """{ "planId": null }""");
         var j = Assert.Single(OperationExecutor.FindInterrupted(_dir));
         Assert.Empty(j.Completed);
@@ -685,5 +698,25 @@ public sealed class NullJsonTests : IDisposable
         {
             Assert.False(store.Current.ProfileDetected); // worked out from the hardware again
         }
+    }
+
+    [Theory]
+    [InlineData("\"theme\": \"Neon\"")]
+    [InlineData("\"lastCleanupUtc\": \"yesterday\"")]
+    [InlineData("\"mode\": 1.5")]
+    public void One_wrong_value_never_resets_the_other_settings(string bad)
+    {
+        var f = Write("settings.json", "{ " + bad + ", \"language\": \"it\", \"firstRunCompleted\": true, \"closeToTray\": false, \"pathExclusions\": [\"C:\\\\A\"], \"protectedPlugins\": [], \"protectedPluginPaths\": [] }");
+        var store = new JsonSettingsStore(f);
+        Assert.Equal("it", store.Current.Language);
+        Assert.True(store.Current.FirstRunCompleted);
+        Assert.False(store.Current.CloseToTray);
+        Assert.Contains(@"C:\A", store.Current.PathExclusions);
+        Assert.True(Enum.IsDefined(store.Current.Theme));
+        store.Save(store.Current with { LastCheckBytes = 1 }); // e.g. the first-run profile check saving
+        var again = new JsonSettingsStore(f);
+        Assert.Equal("it", again.Current.Language);
+        Assert.True(again.Current.FirstRunCompleted);
+        Assert.Contains(@"C:\A", again.Current.PathExclusions);
     }
 }

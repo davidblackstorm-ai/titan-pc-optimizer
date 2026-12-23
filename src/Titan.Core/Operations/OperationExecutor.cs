@@ -303,10 +303,36 @@ public sealed class OperationExecutor
             return [];
         }
 
-        return Directory.EnumerateFiles(journalDirectory, "op-*.json")
-            .Select(f => AtomicFile.ReadJson<OperationJournal?>(f, () => null))
-            .Where(j => j is not null && !string.IsNullOrEmpty(j.PlanId))
-            .Select(j => j! with
+        // Only a journal stored under its own name counts: a copy («op-… - Copia.json») or a file whose plan id does not
+        // match its name could never be dismissed and would bring the same question back at every start. Those are set
+        // aside once («.stray», never read again) and never acted on.
+        var found = new List<OperationJournal>();
+        foreach (var f in Directory.EnumerateFiles(journalDirectory, "op-*.json").ToList())
+        {
+            var j = AtomicFile.ReadJson<OperationJournal?>(f, () => null);
+            if (j is null || string.IsNullOrEmpty(j.PlanId))
+            {
+                continue;
+            }
+
+            if (!string.Equals(Path.GetFileName(f), $"op-{j.PlanId}.json", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    File.Move(f, f + ".stray", overwrite: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+
+                continue;
+            }
+
+            found.Add(j);
+        }
+
+        return found
+            .Select(j => j with
             {
                 ModuleId = j.ModuleId ?? "unknown",
                 Title = j.Title ?? string.Empty,

@@ -99,7 +99,9 @@ public sealed class StorageAndAuditTests : IDisposable
     public void Audit_keeps_twelve_months_and_touches_nothing_else()
     {
         Directory.CreateDirectory(_dir);
-        foreach (var m in new[] { "2025-11", "2025-12", "2026-01", "2026-12" })
+        // 14 months of files: the 12 newest stay, the two oldest go; files that are not this log's stay.
+        var months = Enumerable.Range(0, 14).Select(i => new DateTime(2025, 11, 1).AddMonths(i).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        foreach (var m in months)
         {
             File.WriteAllText(Path.Combine(_dir, $"audit-{m}.jsonl"), string.Empty);
         }
@@ -108,7 +110,43 @@ public sealed class StorageAndAuditTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "notes.txt"), "keep");
         _ = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero)));
         var left = Directory.GetFiles(_dir).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal).ToArray();
-        Assert.Equal(["audit-2020-01.jsonl.bak", "audit-2026-01.jsonl", "audit-2026-12.jsonl", "notes.txt"], left);
+        Assert.Equal(["audit-2020-01.jsonl.bak", .. months.Skip(2).Select(m => $"audit-{m}.jsonl"), "notes.txt"], left);
+    }
+
+    [Fact]
+    public void A_clock_set_far_ahead_never_deletes_the_real_months()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Path.Combine(_dir, "audit-2026-12.jsonl"), string.Empty);
+        var ahead = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2028, 1, 5, 0, 0, 0, TimeSpan.Zero)));
+        ahead.Write("cleaning", "x", "ok");
+        _ = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2028, 1, 6, 0, 0, 0, TimeSpan.Zero)));
+        Assert.True(File.Exists(Path.Combine(_dir, "audit-2026-12.jsonl")));
+    }
+
+    [Fact]
+    public void History_stays_readable_on_the_first_of_the_month()
+    {
+        var time = new FakeTime(new DateTimeOffset(2026, 12, 31, 23, 58, 0, TimeSpan.Zero));
+        var log = new AuditLog(_dir, time);
+        log.Write("cleaning", "a", "ok");
+        log.Write("cleaning", "b", "ok");
+        log.Write("cleaning", "c", "ok");
+        var next = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2027, 1, 1, 0, 1, 0, TimeSpan.Zero)));
+        Assert.Equal(3, next.ReadRecent(10).Count);
+        next.Write("cleaning", "d", "ok");
+        Assert.Equal(["d", "c", "b", "a"], next.ReadRecent(10).Select(e => e.Event));
+    }
+
+    [Fact]
+    public void A_clock_set_back_keeps_writing_into_the_newest_month()
+    {
+        var log = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero)));
+        log.Write("cleaning", "a", "ok");
+        var back = new AuditLog(_dir, new FakeTime(new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero)));
+        back.Write("cleaning", "b", "ok");
+        Assert.False(File.Exists(Path.Combine(_dir, "audit-2025-03.jsonl")));
+        Assert.Equal(["b", "a"], back.ReadRecent(10).Select(e => e.Event));
     }
 
     [Fact]
