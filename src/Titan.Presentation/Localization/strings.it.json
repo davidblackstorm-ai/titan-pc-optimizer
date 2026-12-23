@@ -1085,5 +1085,6 @@
  "op.reversible-rename": "Reversibile: Cronologia › Annulla rimette i nomi di prima.",
  "op.reversible-history": "Reversibile da Cronologia › Annulla.",
  "cleaner.permanent-note": "I file vanno prima in quarantena; dopo un’ultima conferma vengono eliminati per sempre e non si potranno più ripristinare.",
- "files.report-stale": "Dopo l’analisi hai spostato {0} file: i totali e la mappa li contano ancora. Premi «Analizza cartella» per aggiornarli."
+ "files.report-stale": "Dopo l’analisi hai spostato {0} file: i totali e la mappa li contano ancora. Premi «Analizza cartella» per aggiornarli.",
+ "reason.fs.not-a-folder": "Al posto della cartella ora c’è un file con lo stesso nome: saltato"
 }

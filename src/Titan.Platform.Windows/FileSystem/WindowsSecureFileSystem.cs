@@ -612,9 +612,14 @@ public sealed class WindowsSecureFileSystem : ISecureFileSystem
                 a = GetFileAttributes(Win32Path.Extended(current));
             }
 
-            if ((a & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || (a & FILE_ATTRIBUTE_DIRECTORY) == 0)
+            if ((a & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
             {
                 return FsResult.Fail(ReasonCodes.ReparsePoint);
+            }
+
+            if ((a & FILE_ATTRIBUTE_DIRECTORY) == 0)
+            {
+                return FsResult.Fail(ReasonCodes.NotAFolder);
             }
         }
 

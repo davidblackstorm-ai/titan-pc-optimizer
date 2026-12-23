@@ -234,6 +234,14 @@ public sealed class InMemoryFileSystem : ISecureFileSystem
             return FsResult.Fail(ReasonCodes.NotFound, "scope root missing");
         }
 
+        for (var p = canonicalPath; p is not null; p = WindowsPath.GetParent(p))
+        {
+            if (_nodes.TryGetValue(p, out var n) && !n.IsDir)
+            {
+                return FsResult.Fail(ReasonCodes.NotAFolder); // as Windows: a file now stands where a folder was
+            }
+        }
+
         if (!_nodes.ContainsKey(canonicalPath))
         {
             EnsureParents(canonicalPath);

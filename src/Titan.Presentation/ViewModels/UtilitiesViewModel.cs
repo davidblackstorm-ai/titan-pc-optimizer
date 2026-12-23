@@ -323,15 +323,19 @@ public sealed partial class UtilitiesViewModel : PageViewModel
             return;
         }
 
-        var done = RenamedBy(folder, rule, create: false).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Numbering goes on from the batches already done, so one folder never holds the same number twice.
-        var effective = rule.Numbering && done.Count > 0 ? rule with { Start = rule.Start + done.Count } : rule;
+        var remembered = RenamedBy(folder, rule, create: false).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ModuleResult<IReadOnlyList<RenamePreviewItem>> preview;
         try
         {
             preview = await OffUiAsync("utilities.rename-preview", () =>
             {
                 var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
+                // Only names given by earlier batches that are still there count (after an undo from «Cronologia» none
+                // are, and numbering starts again from the rule's own start).
+                done.UnionWith(all.Where(e => !e.IsDirectory).Select(e => WindowsPath.GetFileName(e.Path)).Where(remembered.Contains));
+                // Numbering goes on from the batches already done, so one folder never holds the same number twice.
+                var effective = rule.Numbering && done.Count > 0 ? rule with { Start = rule.Start + done.Count } : rule;
                 // Files the rule changes come first (by name), so a folder over the limit is finished by previewing again:
                 // the files already renamed never take the places of the ones still to do.
                 var listed = all.Where(e => !e.IsDirectory && !e.IsReparsePoint && !done.Contains(WindowsPath.GetFileName(e.Path))).ToList();
@@ -367,6 +371,11 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         finally
         {
             IsBusy = false;
+        }
+
+        if (preview.Ok)
+        {
+            RenamedBy(folder, rule, create: false).IntersectWith(done); // forget the names that are gone
         }
 
         if (!SameRenameSetup(folder, rule))

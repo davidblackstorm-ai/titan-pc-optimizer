@@ -109,7 +109,10 @@ public static class HistoryService
         var ext = dot > 0 ? file[dot..] : string.Empty;
         for (var i = 1; i < 1000; i++)
         {
-            var candidate = $"{dir}\\{name} ({suffix}{(i == 1 ? string.Empty : " " + i)}){ext}";
+            var tail = $" ({suffix}{(i == 1 ? string.Empty : " " + i)}){ext}";
+            // A file name on Windows holds at most 255 characters: a long name is shortened before the suffix.
+            var stem = name.Length + tail.Length > 255 ? name[..Math.Max(1, 255 - tail.Length)].TrimEnd(' ', '.') : name;
+            var candidate = $"{dir}\\{stem}{tail}";
             if (!exists(candidate))
             {
                 return candidate;

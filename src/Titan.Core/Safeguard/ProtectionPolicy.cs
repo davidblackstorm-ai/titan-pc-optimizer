@@ -293,7 +293,13 @@ public sealed class ProtectionPolicy
     /// Program Files / Common Files / ProgramData / profile folder), and Windows, other users' profiles, cloud folders,
     /// browser profiles and Titan's own folders stay refused as always.
     /// </summary>
-    public PathCheckResult CheckPluginTarget(string? path, OperationScope scope)
+    public PathCheckResult CheckPluginTarget(string? path, OperationScope scope) => CheckPluginTarget(path, scope, restoring: false);
+
+    /// <param name="restoring">
+    /// Putting a removed plugin back where it was: the user's own exclusions give way (as for ordinary files), every system
+    /// protection still holds.
+    /// </param>
+    public PathCheckResult CheckPluginTarget(string? path, OperationScope scope, bool restoring)
     {
         ArgumentNullException.ThrowIfNull(scope);
         var c = WindowsPath.Canonicalize(path);
@@ -314,7 +320,7 @@ public sealed class ProtectionPolicy
             return PathCheckResult.Deny(ReasonCodes.ProtectedLocation, p);
         }
 
-        if (Exclusions.IsExcluded(p))
+        if (!restoring && Exclusions.IsExcluded(p))
         {
             return PathCheckResult.Deny(ReasonCodes.UserExcluded, p);
         }
@@ -325,7 +331,7 @@ public sealed class ProtectionPolicy
         }
 
         if (WindowsPath.IsSameOrUnder(p, _loc.WindowsDirectory) || IsUnderAny(p, _loc.CloudFolders) || IsUnderAny(p, _loc.BrowserProfileFolders)
-            || IsUnderAny(p, _loc.UserExclusions) || WindowsPath.IsSameOrUnder(p, _loc.AppDataRoot)
+            || (!restoring && IsUnderAny(p, _loc.UserExclusions)) || WindowsPath.IsSameOrUnder(p, _loc.AppDataRoot)
             || (_loc.AppInstallDirectory is { } app && WindowsPath.IsSameOrUnder(p, app)))
         {
             return PathCheckResult.Deny(ReasonCodes.ProtectedLocation, p);

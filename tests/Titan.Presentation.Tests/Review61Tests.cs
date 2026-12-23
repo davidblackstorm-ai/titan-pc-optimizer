@@ -94,4 +94,34 @@ public sealed class Review61Tests
         await files.AnalyzeAsync();
         Assert.DoesNotContain("still count", files.ReportText, StringComparison.Ordinal);
     });
+
+    [Fact]
+    public Task Numbering_starts_again_after_an_undo_from_history() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Pictures\Dieci";
+        for (var i = 0; i < 10; i++)
+        {
+            fs.AddFile(dir + $@"\f{i:D2}.jpg", 1);
+        }
+
+        var u = (UtilitiesViewModel)shell.Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameNumbering = true;
+        await u.PreviewRename();
+        await u.ApplyRename();
+        Assert.True(fs.Exists(dir + @"\f00_001.jpg"));
+        var h = (HistoryViewModel)shell.Pages["history"];
+        await h.RefreshAsync();
+        await h.UndoAsync(h.Rows.First(r => r.CanUndo));
+        Assert.True(fs.Exists(dir + @"\f00.jpg"));
+        await u.PreviewRename();
+        await u.ApplyRename();
+        Assert.True(fs.Exists(dir + @"\f00_001.jpg"));
+        Assert.True(fs.Exists(dir + @"\f09_010.jpg"));
+    });
 }

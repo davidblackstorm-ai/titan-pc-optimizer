@@ -66,4 +66,17 @@ public sealed class QuarantinePurgeAccessTests
         Assert.All(items, i => Assert.True(h.Fs.Exists(i.StoredPath))); // the plugin stays whole in the quarantine
         Assert.Equal(2, h.Store.Items.Count);
     }
+
+    [Fact]
+    public void A_folder_replaced_by_a_file_is_reported_as_such()
+    {
+        var h = new ExecutorHarness();
+        var path = ExecutorHarness.Temp + @"\sub\a.tmp";
+        h.Fs.AddFile(path);
+        var plan = new OperationPlan("cleaner", "t", h.TempScope, [h.Quarantine("q0", path)], h.Time.Now);
+        Assert.Equal(1, h.Executor.Execute(plan, h.ConfirmAll(plan)).Succeeded);
+        h.Fs.AddFile(ExecutorHarness.Temp + @"\sub", 5); // a file now has the folder's name
+        Assert.Equal(ReasonCodes.NotAFolder, h.Fs.EnsureDirectory(ExecutorHarness.Temp + @"\sub", h.TempScope).ReasonCode);
+        Assert.Single(h.Store.Items);
+    }
 }

@@ -333,12 +333,14 @@ public sealed class QuarantineRestoreHandler : IActionHandler
         // Ordinary files go back where they were even if the folder name now looks like a plugin or audio folder (they were
         // quarantined from there before that rule existed); the music-program check above still applies to those paths.
         var check = item.Source == Plugins.PluginRemoval.QuarantineSource
-            ? policy.CheckPluginTarget(destination, scope)
+            ? policy.CheckPluginTarget(destination, scope, restoring: true)
             : policy.CheckTarget(destination, scope, restoring: true);
         if (!check.Allowed)
         {
             return ActionOutcome.Skip(actionId, check.ReasonCode);
         }
+
+        destination = check.CanonicalPath ?? destination; // the checked form, never the raw text of the index
 
         if (fs.Probe(destination) is not null)
         {

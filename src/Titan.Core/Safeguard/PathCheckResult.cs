@@ -37,6 +37,9 @@ public static class ReasonCodes
     public const string IdentityChanged = "fs.identity-changed";
     public const string CloudPlaceholder = "fs.cloud-placeholder";
     public const string NotFound = "fs.not-found";
+
+    /// <summary>A folder on the way is now a file with the same name.</summary>
+    public const string NotAFolder = "fs.not-a-folder";
     public const string InUse = "fs.in-use";
     public const string AccessDenied = "fs.access-denied";
     public const string DiskFull = "fs.disk-full";

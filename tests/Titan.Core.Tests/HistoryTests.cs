@@ -66,6 +66,10 @@ public sealed class HistoryTests
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\U\foto.jpg", @"C:\U\foto (ripristinato).jpg" };
         Assert.Equal(@"C:\U\foto (ripristinato 2).jpg", HistoryService.KeepBothName(@"C:\U\foto.jpg", taken.Contains));
         Assert.Equal(@"C:\U\note (ripristinato)", HistoryService.KeepBothName(@"C:\U\note", _ => false));
+        var longName = HistoryService.KeepBothName(@"C:\U\" + new string('n', 250) + ".txt", _ => false);
+        var file = longName[(longName.LastIndexOf('\\') + 1)..];
+        Assert.True(file.Length <= 255);
+        Assert.EndsWith(" (ripristinato).txt", file, StringComparison.Ordinal);
     }
 
     [Fact]

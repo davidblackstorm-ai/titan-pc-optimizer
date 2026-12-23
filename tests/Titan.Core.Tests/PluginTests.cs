@@ -600,4 +600,24 @@ public sealed class PluginTests
     [Fact]
     public void User_pattern_also_matches_the_path() =>
         Assert.Equal("user", new PluginProtection(["MyStudio"], null).ProtectedBy("Comp", null, @"C:\Program Files\VSTPlugins\MyStudio\Comp.dll"));
+
+    [Fact]
+    public async Task A_removed_plugin_comes_back_even_after_its_folder_was_protected()
+    {
+        var fs = World();
+        var acme = (await Scan(fs)).Single(p => p.Name == "Acme Synth");
+        var policy = new ProtectionPolicy(TestLocations.Default());
+        var store = new QuarantineStore(QRoot, new InMemoryQuarantineIndex());
+        var exec = new OperationExecutor(
+            [new PluginQuarantineHandler(policy, fs, store, () => [], () => new PluginProtection(null, null), new FakeTime(Now)), new QuarantineRestoreHandler(policy, fs, store, () => [])],
+            new Gate(), new MemoryAudit(), new FakeTime(Now));
+        Assert.Equal(3, Run(exec, PluginRemoval.CreatePlan(acme, fs, new PluginProtection(null, null), Now).Plan!).Succeeded);
+        var items = store.Items.ToList();
+        policy.Exclusions.Add(VoltMachyne.Titan.Core.Exclusions.ExclusionRule.PathRule(Vst3)!);
+        var (plan, _) = VoltMachyne.Titan.Core.History.HistoryService.PlanRestoreItems(items, store, fs, Now);
+        Assert.Equal(3, Run(exec, plan).Succeeded);
+        Assert.Empty(store.Items);
+        // A new removal there is still refused: the protection holds for everything but putting the plugin back.
+        Assert.Equal(VoltMachyne.Titan.Core.Safeguard.ReasonCodes.UserExcluded, policy.CheckPluginTarget(items[0].OriginalPath, new VoltMachyne.Titan.Core.Safeguard.OperationScope("p", [Vst3])).ReasonCode);
+    }
 }
