@@ -1,12 +1,14 @@
 {
- "updated": "2026-12-23T22:05:36Z",
+ "updated": "2026-12-23T23:39:16Z",
  "status": "run",
- "statusText": "Revisione chiusa dopo 68 giri (limite deciso dall'utente). Fase finale in corso: prova Windows completa, foto di tutte le pagine, installer 1.1.0 con SHA-256, poi pubblicazione su GitHub.",
+ "statusText": "PRONTO PER L'APPROVAZIONE. Installer candidato 1.1.0 verificato (prova Windows completa 51462466264 e verifica dell'installer 51462487321, entrambe verdi). SHA-256: C75E5F8B0401BE5C54415D47148B00E7FA0C0C7FF5B132ABA214D5234F1E9707. Non firmato. Solo come file della prova (candidate-setup), nessuna release: si pubblica solo dopo l'approvazione delle foto.",
  "branch": "claude/compassionate-thompson-psimjh",
  "now": [
-  "Revisione 1.1.0 chiusa: 68 giri (gravi in totale 20, medi 229, tutti risolti con un test). Ultimo giro: nessun difetto di dati, blocchi o stabilità",
-  "Fase finale: prova Windows completa con installer in corso (la prova ARM64 precedente si era fermata per un guasto del server di GitHub durante l'installazione di .NET, non per il programma)",
-  "Dopo la revisione: CI completa su Windows, schermate di tutte le pagine in chiaro e scuro con controllo di leggibilità, installer candidato 1.1.0 come file della run con SHA-256 e audit completo",
+  "Revisione chiusa dopo 69 giri (limite deciso dall'utente): gravi in totale 20, medi 230, tutti corretti con un test",
+  "Detto con onestà: con la regola concordata il giro 68 era pulito, il giro 69 no (un difetto medio: la finestra poteva bloccarsi qualche secondo dopo una rinomina multipla su disco di rete o USB; corretto). Quindi due giri puliti di fila non ci sono stati; ci si ferma per il limite deciso",
+  "Foto di tutte le pagine, tema chiaro e scuro, in docs/screens (elenco in docs/screens/README.md, 62 foto, run 51465330548), rifatte da zero con dati dimostrativi; controllo di leggibilità senza difetti, ora anche dentro le celle delle tabelle",
+  "Corretti i difetti visti nelle foto: stato dei plugin tagliato, filtri «Tutti», «1 cartella», riepilogo doppio, cartella aggiuntiva ripetuta, migliaia all'italiana, stato dei servizi di Windows in inglese",
+  "Parti della specifica 1.1.0 non tutte complete: le percentuali qui sotto restano quelle verificate",
   "Nessuna release e mai il PC dell'utente"
  ],
  "jobs": [
@@ -47,14 +49,14 @@
   ],
   [
    "Pulizia intelligente",
-   "1.0 completa; 1.1.0: albero delle categorie, azioni per elemento, Semplice con quarantena (fatto, CI in corso)",
+   "1.0 completa; 1.1.0: albero delle categorie, azioni per elemento, Semplice con quarantena (fatto, CI verde)",
    90,
    55,
    "run"
   ],
   [
    "Prestazioni, avvio e processi",
-   "1.0 completa; 1.1.0: firma, impatto, attività pianificate, disattiva in Semplice (fatto, CI in corso)",
+   "1.0 completa; 1.1.0: firma, impatto, attività pianificate, disattiva in Semplice (fatto, CI verde)",
    90,
    50,
    "run"
@@ -89,16 +91,16 @@
   ],
   [
    "Test automatici",
-   "1.1.0: 561 logica + 155 presentazione + 122 audit verdi su Linux; Windows x64 con installer e ARM64 verdi (run 51444431852); schermate finali in chiaro/scuro: dopo la revisione",
-   120,
-   70,
-   "run"
+   "Logica 561, presentazione 158, audit 122, interfaccia su Windows (temi, DPI, lingue, testi tagliati anche nelle tabelle), prestazioni, privacy: tutti verdi in CI",
+   0,
+   100,
+   "done"
   ],
   [
    "Installer e consegna",
-   "1.0 verificato; release 1.1.0 solo a fine lavoro, dopo l'audit finale e il via",
-   30,
-   0,
+   "Installer candidato 1.1.0 verificato (installa, avvia, disinstalla conservando la quarantena, nessun avvio automatico). In attesa dell'approvazione delle foto prima della pubblicazione",
+   15,
+   90,
    "wait"
   ]
  ],
