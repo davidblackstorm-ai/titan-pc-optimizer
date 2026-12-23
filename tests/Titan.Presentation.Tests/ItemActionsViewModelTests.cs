@@ -635,6 +635,34 @@ public sealed class RenameUndoTests
     });
 }
 
+public sealed class RenamePreviewMatchesTheRenameTests
+{
+    [Fact]
+    public Task A_file_the_user_protects_is_kept_in_the_preview_and_the_others_are_renamed() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        const string dir = @"C:\Users\Demo\Pictures\Viaggio";
+        fs.AddFile(dir + @"\IMG_1.jpg", 10);
+        fs.AddFile(dir + @"\IMG_2.jpg", 20);
+        fs.AddFile(dir + @"\IMG_3.wav", 30);
+        s.Policy.Exclusions.Add(VoltMachyne.Titan.Core.Exclusions.ExclusionRule.Parse("ext:.wav")!);
+        var shell = new ShellViewModel(s);
+        var u = (UtilitiesViewModel)shell.Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameFind = "IMG_";
+        u.RenameReplace = "Roma_";
+        await u.PreviewRename();
+        Assert.Equal(VoltMachyne.Titan.Core.Utilities.BatchRename.ProtectedFile, u.RenamePreview.Single(r => r.OldName.EndsWith(".wav", StringComparison.Ordinal)).ProblemCode);
+        await u.ApplyRename();
+        Assert.True(fs.Exists(dir + @"\Roma_1.jpg"));
+        Assert.True(fs.Exists(dir + @"\Roma_2.jpg"));
+        Assert.True(fs.Exists(dir + @"\IMG_3.wav"));
+    });
+}
+
 public sealed class ProtectedUninstallTests
 {
     [Fact]

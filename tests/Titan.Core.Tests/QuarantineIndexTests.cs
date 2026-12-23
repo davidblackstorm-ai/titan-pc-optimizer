@@ -232,7 +232,8 @@ public sealed class QuarantineIndexTests : IDisposable
 
         new JsonQuarantineIndex(file).Save(new JsonQuarantineIndex(file).Load());
         File.Delete(file + ".log");
-        var torn = File.ReadAllText(file)[..^3];
+        var full = File.ReadAllText(file);
+        var torn = full[..full.LastIndexOf('}')]; // cut inside the last entry (line endings differ between systems)
         File.WriteAllText(file, torn);
         var again = new QuarantineStore(Root, new JsonQuarantineIndex(file) { KeepCopy = (_, _) => false }); // full disk
         Assert.Equal(2, again.Items.Count);
@@ -283,11 +284,12 @@ public sealed class QuarantineIndexTests : IDisposable
         new JsonQuarantineIndex(file).Save(new JsonQuarantineIndex(file).Load()); // fold the log into the snapshot
         File.Delete(file + ".log");
         var text = File.ReadAllText(file);
-        File.WriteAllText(file, text[..^3]); // torn tail
+        var torn = text[..text.LastIndexOf('}')]; // torn tail, inside the last entry (line endings differ between systems)
+        File.WriteAllText(file, torn);
         var again = new QuarantineStore(Root, new JsonQuarantineIndex(file));
         Assert.True(again.IndexDamaged);
         Assert.Equal(2, again.Items.Count); // the last, torn entry is the only one lost
-        Assert.Equal(text[..^3], File.ReadAllText(file + ".corrupt")); // and its text is kept aside
+        Assert.Equal(torn, File.ReadAllText(file + ".corrupt")); // and its text is kept aside
         for (var i = 0; i < 600; i++)
         {
             Assert.True(again.TryAdd(Item("n" + i), out _));
@@ -360,16 +362,28 @@ public sealed class QuarantineIndexTests : IDisposable
     {
         var file = Path.Combine(_dir, "quarantine-index.json");
         new JsonQuarantineIndex(file).Save(Enumerable.Range(0, 2000).Select(i => Item("i" + i)).ToList());
+        // Baseline: the same 1000 additions with a readable list. Each one is written through to the disk, which costs
+        // what the disk costs (tens of ms on some runners); a locked list must add no re-reading on top of that.
+        var other = Path.Combine(_dir, "baseline-index.json");
+        new JsonQuarantineIndex(other).Save(Enumerable.Range(0, 2000).Select(i => Item("i" + i)).ToList());
+        var normal = new QuarantineStore(Root, new JsonQuarantineIndex(other));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 1000; i++)
+        {
+            Assert.True(normal.TryAdd(Item("b" + i), out _));
+        }
+
+        var baseline = sw.ElapsedMilliseconds;
         using var hold = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         var store = new QuarantineStore(Root, new JsonQuarantineIndex(file));
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        sw.Restart();
         for (var i = 0; i < 1000; i++)
         {
             Assert.True(store.TryAdd(Item("n" + i), out _));
             Assert.NotNull(store.Find("n" + i));
         }
 
-        Assert.True(sw.ElapsedMilliseconds < 5000, $"{sw.ElapsedMilliseconds} ms");
+        Assert.True(sw.ElapsedMilliseconds < (baseline * 2) + 3000, $"{sw.ElapsedMilliseconds} ms (readable list: {baseline} ms)");
         Assert.True(store.IndexDamaged);
     }
 

@@ -447,14 +447,14 @@ public class DuplicateAndStorageTests
     [Fact]
     public void On_a_slow_drive_the_project_folder_check_still_reads_each_folder_once()
     {
-        Put(Music + @"\A\B\x.wav", "a");
+        Put(Music + @"\A\B\C\D\x.wav", "a"); // deep path: the walk takes longer than the cache lifetime
         long ticks = 0;
         var listings = 0;
         _fs.OnEnumerate = _ => { listings++; ticks += 2000; }; // 2 s per folder listing
         var policy = new ProtectionPolicy(TestLocations.Default()) { ProjectProbe = _fs, Ticks = () => ticks };
-        Assert.False(policy.InFolderOfAProject(Music + @"\A\B\x.wav"));
+        Assert.False(policy.InFolderOfAProject(Music + @"\A\B\C\D\x.wav"));
         var first = listings;
-        Assert.False(policy.InFolderOfAProject(Music + @"\A\B\x.wav"));
+        Assert.False(policy.InFolderOfAProject(Music + @"\A\B\C\D\x.wav"));
         Assert.Equal(first, listings);
     }
 

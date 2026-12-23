@@ -81,7 +81,7 @@ public static class DemoServices
         var audit = new MemoryAuditLog();
         var sentinel = new SentinelEngine(null, audit);
         var governor = new ResourceGovernor(new NoActivityMonitor());
-        sentinel.IsPaused = () => governor.LastPauseReason != PauseReason.None;
+        sentinel.IsPaused = governor.IsPausedNow;
         var settingsStore = settings ?? new InMemorySettingsStore(new AppSettings { Mode = mode, Language = "it" });
         var policy = new ProtectionPolicy(loc, VoltMachyne.Titan.Core.Exclusions.ExclusionBinding.Bind(settingsStore)) { ProjectProbe = fs };
         var gate = new ModificationGate(settingsStore, () => sentinel.InSafeMode, () => true);

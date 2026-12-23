@@ -44,7 +44,7 @@ public static class CompositionRoot
         // battery → low power; otherwise balanced). The user's later choice is never overwritten.
         ProfileAdvisor.ApplyOnFirstRun(settings, WindowsHardwareFacts.Read);
         var governor = new ResourceGovernor(new WindowsActivityMonitor(), settings.Current.Profile);
-        sentinel.IsPaused = () => governor.LastPauseReason != PauseReason.None; // a paused scan is never a timeout
+        sentinel.IsPaused = governor.IsPausedNow; // a paused scan is never a timeout
         var gate = new ModificationGate(settings, () => sentinel.InSafeMode, () => valid);
         var fs = new WindowsSecureFileSystem(loc.AppDataRoot + @"\SafetyLinks");
         var policy = new ProtectionPolicy(loc, ExclusionBinding.Bind(settings));

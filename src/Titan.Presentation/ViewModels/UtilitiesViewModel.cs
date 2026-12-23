@@ -261,10 +261,13 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         var folder = c.CanonicalPath!;
         var preview = await OffUiAsync("utilities.rename-preview", () =>
         {
-            var names = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false)
-                .Where(e => !e.IsDirectory && !e.IsReparsePoint)
-                .Select(e => WindowsPath.GetFileName(e.Path)).Take(5000).ToList();
-            return BatchRename.Preview(folder, names, rule, inProjectFolder: S.Policy.InFolderOfAProject);
+            var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
+            var names = all.Where(e => !e.IsDirectory && !e.IsReparsePoint).Select(e => WindowsPath.GetFileName(e.Path)).Take(5000).ToList();
+            var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
+            var scope = new OperationScope("rename", [folder]);
+            return BatchRename.Preview(folder, names, rule, others, S.Policy.InFolderOfAProject,
+                p => S.Policy.CheckTarget(p, scope) is { Allowed: false } r ? r.ReasonCode : null);
         }, TimeSpan.FromMinutes(2));
         if (preview.Value is null)
         {

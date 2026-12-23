@@ -142,6 +142,12 @@ public sealed class ResourceGovernor
         Evaluate();
     }
 
+    /// <summary>
+    /// Fresh pause check for the supervisor's clock: reads the conditions now, never the last stored reason (which nothing
+    /// may refresh while a metrics reading hangs).
+    /// </summary>
+    public bool IsPausedNow() => Evaluate() != PauseReason.None;
+
     public PauseReason Evaluate()
     {
         var r = _monitor.CurrentConditions();

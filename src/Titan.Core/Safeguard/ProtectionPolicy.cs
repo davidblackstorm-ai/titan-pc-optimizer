@@ -224,6 +224,25 @@ public sealed class ProtectionPolicy
             return false;
         }
 
+        var listed = new List<(string Dir, bool Holds)>();
+        try
+        {
+            return WalkUp(fs, p, listed);
+        }
+        finally
+        {
+            // Every folder listed in this walk gets the walk's end time: on a slow drive a deep path is not re-listed
+            // on the next file just because its first folders were read more than 5 s before the walk ended.
+            var end = Ticks();
+            foreach (var (dir, holds) in listed)
+            {
+                _projectFolders[dir] = (holds, end);
+            }
+        }
+    }
+
+    private bool WalkUp(ISecureFileSystem fs, string p, List<(string Dir, bool Holds)> listed)
+    {
         var depth = 0;
         for (var d = WindowsPath.GetParent(p); d is not null && depth < 12; d = WindowsPath.GetParent(d), depth++)
         {
@@ -245,13 +264,14 @@ public sealed class ProtectionPolicy
                     holds = false; // the folder cannot be read: the action on the file itself will fail the same way
                 }
 
-                known = (holds, Ticks()); // stamped after its own listing: a slow drive still gets the cache
+                known = (holds, Ticks());
                 if (_projectFolders.Count > 4096)
                 {
                     _projectFolders.Clear();
                 }
 
                 _projectFolders[d] = known;
+                listed.Add((d, holds));
             }
 
             if (known.Holds)

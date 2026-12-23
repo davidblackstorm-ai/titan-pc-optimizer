@@ -43,6 +43,27 @@ public sealed class SentinelTests : IDisposable
         Assert.Equal("sentinel.timeout", late.Code);
     }
 
+    private sealed class SwitchableMonitor : VoltMachyne.Titan.Core.Resources.IActivityMonitor
+    {
+        public VoltMachyne.Titan.Core.Resources.PauseReason Now { get; set; }
+
+        public VoltMachyne.Titan.Core.Resources.PauseReason CurrentConditions() => Now;
+    }
+
+    [Fact]
+    public async Task When_the_music_program_closes_the_limit_counts_again_even_if_nothing_else_checks_the_pause()
+    {
+        var mon = new SwitchableMonitor { Now = VoltMachyne.Titan.Core.Resources.PauseReason.DawRunning };
+        var gov = new VoltMachyne.Titan.Core.Resources.ResourceGovernor(mon);
+        gov.Evaluate();
+        var s = new SentinelEngine(StateFile, null, _time) { IsPaused = gov.IsPausedNow }; // as wired in the app
+        mon.Now = VoltMachyne.Titan.Core.Resources.PauseReason.None; // closed; no tick, no scan checks it
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var r = await s.RunAsync("cleaner.scan", _ => new TaskCompletionSource<int>().Task, TimeSpan.FromMilliseconds(200), pausable: true);
+        Assert.Equal("sentinel.timeout", r.Code);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task A_hand_edited_state_file_with_an_empty_module_entry_never_breaks_the_module()
     {

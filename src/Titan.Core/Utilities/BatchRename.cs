@@ -19,7 +19,8 @@ public static class BatchRename
     /// <summary>Protected files (music projects, databases, plugins…) are left out of the batch with this reason; the rest is renamed.</summary>
     public const string ProtectedFile = "rename.protected-file";
 
-    public static IReadOnlyList<RenamePreviewItem> Preview(string folder, IReadOnlyList<string> fileNames, RenameRule rule, ISet<string>? existingOtherNames = null, Func<string, bool>? inProjectFolder = null)
+    public static IReadOnlyList<RenamePreviewItem> Preview(string folder, IReadOnlyList<string> fileNames, RenameRule rule, ISet<string>? existingOtherNames = null, Func<string, bool>? inProjectFolder = null,
+        Func<string, string?>? refusal = null)
     {
         ArgumentNullException.ThrowIfNull(fileNames);
         ArgumentNullException.ThrowIfNull(rule);
@@ -46,7 +47,7 @@ public static class BatchRename
             var check = WindowsPath.Combine(folder, newName);
             var oldPath = folder + "\\" + name;
             if (ProtectionPolicy.ProtectedExtensions.Contains(Path.GetExtension(name)) || ProtectionPolicy.IsInStudioProjectTree(oldPath)
-                || inProjectFolder?.Invoke(oldPath) == true)
+                || inProjectFolder?.Invoke(oldPath) == true || refusal?.Invoke(oldPath) is not null)
             {
                 items.Add(new RenamePreviewItem(oldPath, name, ProtectedFile));
                 continue;
@@ -55,6 +56,10 @@ public static class BatchRename
             if (string.IsNullOrWhiteSpace(stem) || !check.Allowed)
             {
                 problem = check.Allowed ? "rename.empty-name" : check.ReasonCode;
+            }
+            else if (!newName.Equals(name, StringComparison.Ordinal) && refusal?.Invoke(check.CanonicalPath!) is { } refused)
+            {
+                problem = refused; // the same rules the rename itself applies to the new name (user's protections, …)
             }
 
             items.Add(new RenamePreviewItem(folder + "\\" + name, newName, problem));

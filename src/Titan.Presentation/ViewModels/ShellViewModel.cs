@@ -449,15 +449,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
         try
         {
-            var r = await _s.Sentinel.RunAsync(
-                "metrics",
-                _ => Task.Run(() =>
-                {
-                    var snap = _s.Metrics.Sample();
-                    _s.Governor.Evaluate();
-                    return snap;
-                }),
-                TimeSpan.FromSeconds(5));
+            // The pause check runs on its own: a metrics reading that hangs (WMI) never leaves the pause state stale.
+            await _s.Sentinel.RunAsync("governor", _ => Task.Run(() => _s.Governor.Evaluate()), TimeSpan.FromSeconds(5));
+            var r = await _s.Sentinel.RunAsync("metrics", _ => Task.Run(() => _s.Metrics.Sample()), TimeSpan.FromSeconds(5));
             if (r.Ok && r.Value is not null)
             {
                 ApplyTick(r.Value);
