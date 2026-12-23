@@ -50,14 +50,24 @@ public sealed class ScreensTests
                 {
                     shell.NavigateTo(key);
                     await shell.Pages[key].ActivateAsync();
+                    await Idle(shell.Pages[key]); // a page may start its own reading when opened
                     if (prepare is not null)
                     {
                         await prepare();
                     }
 
+                    await Idle(shell.Pages[key]); // the photo shows the result, never a half-done job
                     await UiThread.Settle();
                     root.UpdateLayout();
                     Write(root, null, Path.Combine(dir, $"{name}_{theme}.png"));
+                }
+
+                static async Task Idle(PageViewModel page)
+                {
+                    for (var i = 0; i < 600 && page.IsBusy; i++)
+                    {
+                        await Task.Delay(50);
+                    }
                 }
 
                 var cleaner = shell.Cleaner;
