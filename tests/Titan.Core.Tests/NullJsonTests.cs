@@ -294,10 +294,21 @@ public sealed class NullJsonTests : IDisposable
     [InlineData("C:\\a\\..\\*", false)]
     [InlineData("D:\\Musica \\*", false)]
     [InlineData("glob:D:\\Musica\\*\\", false)]
+    [InlineData("glob:D:\\Musica\\**\\", true)]
+    [InlineData("D:\\Musica\\**\\", true)]
     [InlineData("wav", false)]
     public void Entries_typed_by_hand_in_common_forms_are_understood(string entry, bool understood)
     {
         Assert.Equal(understood, VoltMachyne.Titan.Core.Exclusions.ExclusionRule.Parse(entry) is not null);
+    }
+
+    [Fact]
+    public void A_rule_ending_in_double_star_backslash_still_protects_the_whole_tree()
+    {
+        var service = new VoltMachyne.Titan.Core.Exclusions.ExclusionService();
+        service.Add(VoltMachyne.Titan.Core.Exclusions.ExclusionRule.Parse(@"D:\Musica\**\")!);
+        Assert.True(service.IsExcluded(@"D:\Musica\x\a.wav"));
+        Assert.False(service.IsExcluded(@"D:\Altro\a.wav"));
     }
 
     [Fact]

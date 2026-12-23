@@ -82,14 +82,17 @@ public sealed record ExclusionRule(ExclusionKind Kind, string Pattern)
             return true;
         }
 
-        if (pattern.EndsWith('\\'))
+        // The decision is the matcher's own: a real path built from the pattern must be valid and must match it
+        // («D:\Musica\**\» covers the tree; «D:\Musica\*\» can never match a file).
+        var probe = pattern.Replace("**\\", "x\\", StringComparison.Ordinal).Replace("**", "x", StringComparison.Ordinal).Replace('*', 'x').Replace('?', 'x');
+        if (probe.EndsWith('\\'))
         {
-            return false;
+            probe += "x";
         }
 
-        var probe = pattern.Replace("**", "x", StringComparison.Ordinal).Replace('*', 'x').Replace('?', 'x');
         var c = WindowsPath.Canonicalize(probe);
-        return c.Allowed && c.CanonicalPath is not null && c.CanonicalPath.Equals(probe, StringComparison.OrdinalIgnoreCase);
+        return c.Allowed && c.CanonicalPath is not null && c.CanonicalPath.Equals(probe, StringComparison.OrdinalIgnoreCase)
+            && ExclusionService.ToRegex(pattern).IsMatch(probe);
     }
 
     public static ExclusionRule? PathRule(string? path)
