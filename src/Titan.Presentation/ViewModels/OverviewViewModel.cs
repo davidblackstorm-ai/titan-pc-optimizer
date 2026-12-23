@@ -70,7 +70,7 @@ public sealed record DiskHealthRow(PhysicalDiskHealth Disk)
     {
         Loc.T("media." + Disk.MediaType),
         Disk.TemperatureCelsius is { } t ? Loc.F("health.temperature", t) : null,
-        Disk.PowerOnHours is { } h ? Loc.F("health.hours", h.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)) : null,
+        Disk.PowerOnHours is { } h ? Loc.F("health.hours", h.ToString("N0", Loc.Instance.Culture)) : null,
         Disk.WearPercent is { } w ? Loc.F("health.wear", w) : null,
     }.Where(x => !string.IsNullOrEmpty(x)));
 }

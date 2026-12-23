@@ -141,3 +141,12 @@ public sealed class WingetNoteConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>«*» (no filter) is shown as «Tutti» / «All»; any other value as it is.</summary>
+public sealed class AllChoiceConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        value is "*" ? VoltMachyne.Titan.Presentation.Localization.Loc.T("plugins.all") : value?.ToString() ?? string.Empty;
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => Binding.DoNothing;
+}

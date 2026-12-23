@@ -84,6 +84,11 @@ public sealed partial class PluginRow : ObservableObject
         _ => string.Empty,
     };
 
+    /// <summary>The short label for the «Stato» column; the whole reason is in <see cref="StateTip"/>.</summary>
+    public string StateShort => !IsProtected ? Loc.T("plugins.state-removable") : Plugin.ProtectedBy == "user" ? Loc.T("plugins.protected-user") : Loc.T("plugins.state-protected");
+
+    public string StateTip => IsProtected ? ProtectedText : Loc.T("plugins.state-removable");
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailText))]
     private string _signatureText = Loc.T("plugins.signature-pending");
@@ -304,7 +309,7 @@ public sealed partial class PluginsViewModel : PageViewModel
     [ObservableProperty]
     private string _summary = string.Empty;
 
-    public string CustomFolderText => Settings.PluginFolder ?? Loc.T("plugins.no-custom-folder");
+    public string CustomFolderText => Settings.PluginFolder is { } f ? Loc.T("plugins.custom-folder") + ": " + f : Loc.T("plugins.no-custom-folder");
 
     public string ProtectedListText => string.Join(", ", PluginProtection.DefaultPatterns.Concat(Settings.ProtectedPlugins));
 
@@ -390,9 +395,10 @@ public sealed partial class PluginsViewModel : PageViewModel
             PerformanceViewModel.Fill(Folders, built.Value.present);
             PerformanceViewModel.Fill(Suggestions, built.Value.tips);
             ApplyFilter();
-            Summary = Loc.F("plugins.summary", _all.Count, _all.Count(p => p.Plugin.Format == PluginFormat.Vst3), _all.Count(p => p.Plugin.Format == PluginFormat.Vst2),
+            Summary = Loc.F(Folders.Count == 1 ? "plugins.summary-one-folder" : "plugins.summary", _all.Count, _all.Count(p => p.Plugin.Format == PluginFormat.Vst3), _all.Count(p => p.Plugin.Format == PluginFormat.Vst2),
                 _all.Count(p => p.Plugin.Format == PluginFormat.Clap), Folders.Count);
-            Status = r.Value.Skipped.Count == 0 ? Summary : Summary + " · " + string.Join(" · ", r.Value.Skipped.Select(kv => Format.Reason(kv.Key) + " (" + kv.Value + ")"));
+            // The summary has its own line on the page: the status only adds what was skipped, never the same line twice.
+            Status = r.Value.Skipped.Count == 0 ? string.Empty : string.Join(" · ", r.Value.Skipped.Select(kv => Format.Reason(kv.Key) + " (" + kv.Value + ")"));
         }
         catch (OperationCanceledException)
         {

@@ -1093,5 +1093,7 @@
  "reason.backup.restore-disk-full": "Disk full during the restore: the files already restored stay in the chosen folder, the half-written one was removed. Free some space and restore into a new folder.",
  "history.restored-back": "The files are back in place: nothing to undo",
  "history.not-undoable": "Cannot be undone from here",
- "history.what-restore": "Restore from quarantine"
+ "history.what-restore": "Restore from quarantine",
+ "plugins.state-protected": "Protected",
+ "plugins.summary-one-folder": "{0} plugins: {1} VST3, {2} VST2, {3} CLAP, in 1 folder"
 }

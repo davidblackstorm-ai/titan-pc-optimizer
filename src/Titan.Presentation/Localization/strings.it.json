@@ -1093,5 +1093,7 @@
  "reason.backup.restore-disk-full": "Disco pieno durante il ripristino: i file già ripristinati sono rimasti nella cartella scelta, quello a metà è stato tolto. Libera spazio e ripristina in una cartella nuova.",
  "history.restored-back": "I file sono tornati al loro posto: niente da annullare",
  "history.not-undoable": "Non si può annullare da qui",
- "history.what-restore": "Ripristino dalla quarantena"
+ "history.what-restore": "Ripristino dalla quarantena",
+ "plugins.state-protected": "Protetto",
+ "plugins.summary-one-folder": "{0} plugin: {1} VST3, {2} VST2, {3} CLAP, in 1 cartella"
 }

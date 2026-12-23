@@ -57,10 +57,11 @@
   </DataTemplate>
   <!-- «Stato» as a coloured label, always with an icon and text (never colour alone). -->
   <DataTemplate x:Key="PluginStateCell">
-    <Border x:Name="Pill" Background="{DynamicResource Brush.PanelAlt}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+    <Border x:Name="Pill" Background="{DynamicResource Brush.PanelAlt}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+            ToolTip="{Binding StateTip}" AutomationProperties.HelpText="{Binding StateTip}">
       <StackPanel Orientation="Horizontal">
         <TextBlock x:Name="Icon" Text="&#xE73E;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-        <TextBlock x:Name="Label" Text="{Binding StateText}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12" VerticalAlignment="Center" />
+        <TextBlock x:Name="Label" Text="{Binding StateShort}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12" VerticalAlignment="Center" />
       </StackPanel>
     </Border>
     <DataTemplate.Triggers>
@@ -84,6 +85,11 @@
   </DataTemplate>
   <l:DateConverter x:Key="Date" />
   <l:VisibleConverter x:Key="Visible" />
+  <l:AllChoiceConverter x:Key="AllChoiceText" />
+  <!-- Filter lists: the «every value» entry is stored as «*» and shown as «Tutti» / «All». -->
+  <DataTemplate x:Key="AllChoice">
+    <TextBlock Text="{Binding Converter={StaticResource AllChoiceText}}" />
+  </DataTemplate>
   <l:InverseBoolConverter x:Key="Inverse" />
   <l:RiskBrushConverter x:Key="RiskBrush" />
   <l:RiskGlyphConverter x:Key="RiskGlyph" />
@@ -1225,11 +1231,11 @@
             <TextBlock Text="{l:Tr plugins.filter}" VerticalAlignment="Center" Margin="8,0,8,8" />
             <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Width="200" AutomationProperties.Name="{l:Tr plugins.filter}" />
             <TextBlock Text="{l:Tr plugins.format}" VerticalAlignment="Center" Margin="8,0,8,8" />
-            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding FormatFilter}" MinWidth="80" AutomationProperties.Name="{l:Tr plugins.format}" />
+            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding FormatFilter}" ItemTemplate="{StaticResource AllChoice}" MinWidth="80" AutomationProperties.Name="{l:Tr plugins.format}" />
             <TextBlock Text="{l:Tr plugins.vendor-filter}" VerticalAlignment="Center" Margin="8,0,8,8" />
-            <ComboBox ItemsSource="{Binding Vendors}" SelectedItem="{Binding VendorFilter}" MinWidth="120" MaxWidth="260" AutomationProperties.Name="{l:Tr plugins.vendor-filter}" />
+            <ComboBox ItemsSource="{Binding Vendors}" SelectedItem="{Binding VendorFilter}" ItemTemplate="{StaticResource AllChoice}" MinWidth="120" MaxWidth="260" AutomationProperties.Name="{l:Tr plugins.vendor-filter}" />
             <TextBlock Text="{l:Tr plugins.folder-filter}" VerticalAlignment="Center" Margin="8,0,8,8" />
-            <ComboBox ItemsSource="{Binding PluginFolders}" SelectedItem="{Binding FolderFilter}" MinWidth="120" MaxWidth="360" AutomationProperties.Name="{l:Tr plugins.folder-filter}" />
+            <ComboBox ItemsSource="{Binding PluginFolders}" SelectedItem="{Binding FolderFilter}" ItemTemplate="{StaticResource AllChoice}" MinWidth="120" MaxWidth="360" AutomationProperties.Name="{l:Tr plugins.folder-filter}" />
             <!-- Sorting: click a column header. Grouping and exports live in «Altro». -->
             <Button Content="{l:Tr plugins.more}" Margin="8,0,8,8" l:MenuButton.OpensContextMenu="True" AutomationProperties.Name="{l:Tr plugins.more}">
               <Button.ContextMenu>
@@ -1329,7 +1335,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,6,0,0"><Run Text="{l:Tr plugins.custom-folder}" /><Run Text=": " /><Run Text="{Binding CustomFolderText, Mode=OneWay}" /></TextBlock>
+          <TextBlock Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,6,0,0"><Run Text="{Binding CustomFolderText, Mode=OneWay}" /></TextBlock>
           <WrapPanel>
             <Button Command="{Binding PickCustomFolderCommand}" Content="{l:Tr plugins.pick-folder}" AutomationProperties.Name="{l:Tr plugins.pick-folder}" />
             <Button Command="{Binding ClearCustomFolderCommand}" Content="{l:Tr plugins.clear-folder}" AutomationProperties.Name="{l:Tr plugins.clear-folder}" />

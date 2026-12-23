@@ -344,6 +344,11 @@ public sealed class RenderTests
             {
                 problems.Add($"{tag}: cut text \"{Short(tb.Text)}\" ({tb.ActualWidth:0}x{tb.ActualHeight:0})");
             }
+            else if (CutByCell(tb) is { } cellRight)
+            {
+                // A table cell clips what does not fit: the text itself is whole, but the user sees «Protetto (prede…».
+                problems.Add($"{tag}: text cut by its table cell \"{Short(tb.Text)}\" (text ends at {cellRight.Text:0}, cell at {cellRight.Cell:0})");
+            }
             else if (BrokenWord(tb) is { } word)
             {
                 problems.Add($"{tag}: word split across lines \"{Short(word)}\" in \"{Short(tb.Text)}\" (width {tb.ActualWidth:0})");
@@ -401,6 +406,28 @@ public sealed class RenderTests
     }
 
     private static bool IsTemplatePart(Control c) => c.TemplatedParent is not null and not ContentPresenter;
+
+    private static (double Text, double Cell)? CutByCell(TextBlock tb)
+    {
+        if (string.IsNullOrEmpty(tb.Text) || tb.ActualWidth <= 0)
+        {
+            return null;
+        }
+
+        DependencyObject? p = VisualTreeHelper.GetParent(tb);
+        while (p is not null and not System.Windows.Controls.Primitives.DataGridColumnHeader and not DataGridCell)
+        {
+            p = VisualTreeHelper.GetParent(p);
+        }
+
+        if (p is not FrameworkElement cell || cell.ActualWidth <= 0)
+        {
+            return null;
+        }
+
+        var t = tb.TransformToAncestor(cell).TransformBounds(new Rect(tb.RenderSize));
+        return t.Right > cell.ActualWidth + 1.5 ? (t.Right, cell.ActualWidth) : null;
+    }
 
     private static bool IsCut(TextBlock tb)
     {
