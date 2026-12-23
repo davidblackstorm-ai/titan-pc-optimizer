@@ -13,7 +13,8 @@ public sealed record HistoryRow(HistoryEntry Entry)
 {
     public string When => Format.Date(Entry.When);
 
-    public string What => Loc.T("history.module." + Entry.Module) is var t && !t.StartsWith("history.module.", StringComparison.Ordinal) ? t : Entry.Title;
+    public string What => Entry.Actions.Any(x => x.Succeeded && x.Kind == nameof(ActionKind.RestoreQuarantineItem)) ? Loc.T("history.what-restore")
+        : Loc.T("history.module." + Entry.Module) is var t && !t.StartsWith("history.module.", StringComparison.Ordinal) ? t : Entry.Title;
 
     public string CountText => Entry.Complete ? Loc.F("history.count", Entry.SucceededCount, Entry.Actions.Count) : Loc.F("history.count-partial", Entry.SucceededCount);
 
@@ -33,7 +34,14 @@ public sealed record HistoryRow(HistoryEntry Entry)
             UndoKind.RenameBack => Loc.T("history.undo-rename"),
             UndoKind.FromRecycleBin => Loc.T("history.from-recycle-bin"),
             UndoKind.StudioRevert => Loc.T("history.undo-studio"),
-            _ => Entry.SucceededCount == 0 ? Loc.T("history.nothing-changed") : Loc.T("history.not-reversible"),
+            _ when Entry.SucceededCount == 0 => Loc.T("history.nothing-changed"),
+            // Only a real permanent deletion says so: a restore put the files back, so there is nothing to undo.
+            _ => Entry.Actions.Where(x => x.Succeeded).Select(x => x.Kind).FirstOrDefault() switch
+            {
+                nameof(ActionKind.RestoreQuarantineItem) => Loc.T("history.restored-back"),
+                nameof(ActionKind.PurgeQuarantineItem) or nameof(ActionKind.EmptyRecycleBin) => Loc.T("history.not-reversible"),
+                _ => Loc.T("history.not-undoable"),
+            },
         };
 
     /// <summary>A startup entry is logged as «scope|name»: only the name is shown.</summary>

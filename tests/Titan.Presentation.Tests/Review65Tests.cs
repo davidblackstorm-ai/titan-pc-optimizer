@@ -233,3 +233,25 @@ public sealed class Review67Tests
         }
     }
 }
+
+public sealed class Review68Tests
+{
+    [Fact]
+    public Task A_restore_is_never_called_a_permanent_deletion_in_history() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var s = DemoServices.Create(new ScriptedDialogService { Answer = true }, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var c = shell.Cleaner;
+        await c.ScanAsync();
+        c.Review();
+        await c.Execute();
+        await c.RestoreAll();
+        var h = (HistoryViewModel)shell.Pages["history"];
+        await h.RefreshAsync();
+        var restore = Assert.Single(h.Rows, r => r.Entry.Actions.Any(a => a.Kind == "RestoreQuarantineItem"));
+        Assert.Equal(Loc.T("history.restored-back"), restore.UndoText);
+        Assert.Equal(Loc.T("history.what-restore"), restore.What);
+        Assert.DoesNotContain(h.Rows, r => r.UndoText == Loc.T("history.not-reversible"));
+    });
+}

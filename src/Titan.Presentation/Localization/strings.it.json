@@ -1090,5 +1090,8 @@
  "history.count-partial": "{0} riusciti (elenco più vecchio di quello che TITAN legge qui)",
  "history.list-too-old": "Troppo vecchia per annullarla da qui: dopo ci sono state molte altre modifiche e l’elenco completo non è più letto",
  "history.show-more": "Mostra precedenti",
- "reason.backup.restore-disk-full": "Disco pieno durante il ripristino: i file già ripristinati sono rimasti nella cartella scelta, quello a metà è stato tolto. Libera spazio e ripristina in una cartella nuova."
+ "reason.backup.restore-disk-full": "Disco pieno durante il ripristino: i file già ripristinati sono rimasti nella cartella scelta, quello a metà è stato tolto. Libera spazio e ripristina in una cartella nuova.",
+ "history.restored-back": "I file sono tornati al loro posto: niente da annullare",
+ "history.not-undoable": "Non si può annullare da qui",
+ "history.what-restore": "Ripristino dalla quarantena"
 }

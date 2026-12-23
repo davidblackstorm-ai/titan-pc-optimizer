@@ -1090,5 +1090,8 @@
  "history.count-partial": "{0} succeeded (list older than what TITAN reads here)",
  "history.list-too-old": "Too old to undo from here: many other changes came after it and its full list is no longer read",
  "history.show-more": "Show earlier",
- "reason.backup.restore-disk-full": "Disk full during the restore: the files already restored stay in the chosen folder, the half-written one was removed. Free some space and restore into a new folder."
+ "reason.backup.restore-disk-full": "Disk full during the restore: the files already restored stay in the chosen folder, the half-written one was removed. Free some space and restore into a new folder.",
+ "history.restored-back": "The files are back in place: nothing to undo",
+ "history.not-undoable": "Cannot be undone from here",
+ "history.what-restore": "Restore from quarantine"
 }
