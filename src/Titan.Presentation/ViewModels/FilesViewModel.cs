@@ -305,7 +305,10 @@ public sealed partial class FilesViewModel : PageViewModel
             return;
         }
 
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         Status = Loc.T("files.analyzing");
         try
         {
@@ -337,7 +340,10 @@ public sealed partial class FilesViewModel : PageViewModel
             return;
         }
 
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         Status = Loc.T("files.searching-duplicates");
         try
         {

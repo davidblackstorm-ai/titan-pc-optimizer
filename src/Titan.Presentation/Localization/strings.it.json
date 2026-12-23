@@ -1078,6 +1078,6 @@
  "reason.plugins.purge-whole": "Un plugin si elimina per sempre solo intero: alcuni suoi file sono ancora nella quarantena da meno di 7 giorni o non erano nella scelta",
  "settings.exclusions-unread": "Queste voci scritte a mano nel file delle impostazioni non sono state capite e quindi non proteggono nulla. Aggiungi la cartella con il pulsante qui sotto, oppure correggi il file con TITAN chiuso:",
  "reason.startup.already": "Era già così (cambiato fuori da TITAN dopo la lettura dell’elenco): lasciato com’era",
- "utilities.rename-first": "Solo i primi {0} file su {1}, in ordine di nome: per gli altri fai una nuova anteprima dopo.",
+ "utilities.rename-first": "Solo i primi {0} file su {1} (prima quelli da rinominare): per gli altri fai una nuova anteprima dopo.",
  "page.busy-wait": "Attendi la fine dell’operazione in corso su questa pagina, poi riprova."
 }

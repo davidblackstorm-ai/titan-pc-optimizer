@@ -101,4 +101,118 @@ public sealed class PageOneThingAtATimeTests
         Assert.Empty(p.Quarantined); // refused while the rescan was reading
         Assert.Contains(p.Plugins, x => x.Name.Contains("Demo Synth"));
     });
+
+    [Fact]
+    public Task A_second_scan_on_the_files_page_waits_and_the_first_keeps_its_stop_button() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Documents\DupP1";
+        var content = Enumerable.Range(0, 4096).Select(i => (byte)(i % 251)).ToArray();
+        foreach (var n in new[] { "a.wav", "b.wav", "c.wav" })
+        {
+            fs.AddFile(dir + "\\" + n, content.Length);
+            fs.SetContent(dir + "\\" + n, content);
+        }
+
+        var files = (FilesViewModel)shell.Pages["files"];
+        files.Folder = dir;
+        files.MinSizeKb = 1;
+        await files.AnalyzeAsync();
+        var entered = new TaskCompletionSource();
+        using var gate = new ManualResetEventSlim(false);
+        var first = 0;
+        fs.OnEnumerate = p => { if (Interlocked.Increment(ref first) == 1) { entered.TrySetResult(); gate.Wait(10000); } };
+        var dup = files.FindDuplicatesAsync();
+        await entered.Task;
+        await files.AnalyzeAsync(); // refused: the duplicate search is running
+        Assert.True(files.IsBusy && files.CanCancel);
+        var row = files.Largest.First(f => f.Path.EndsWith("b.wav", StringComparison.OrdinalIgnoreCase));
+        await files.QuarantineItemCommand.ExecuteAsync(row);
+        Assert.True(fs.Exists(dir + @"\b.wav")); // no change while the page reads
+        gate.Set();
+        await dup;
+        fs.OnEnumerate = null;
+        Assert.False(files.IsBusy);
+    });
+
+    [Fact]
+    public Task Apply_waits_while_a_new_rename_preview_is_reading() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Documents\RenP3";
+        foreach (var n in new[] { "a.txt", "b.txt" })
+        {
+            fs.AddFile(dir + "\\" + n, 10);
+        }
+
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenamePrefix = "x_";
+        await u.PreviewRename();
+        var entered = new TaskCompletionSource();
+        using var gate = new ManualResetEventSlim(false);
+        fs.OnEnumerate = p => { if (p.EndsWith("RenP3", StringComparison.OrdinalIgnoreCase)) { fs.OnEnumerate = null; entered.TrySetResult(); gate.Wait(10000); } };
+        var pv = u.PreviewRename();
+        await entered.Task;
+        await u.ApplyRename();
+        Assert.True(fs.Exists(dir + @"\a.txt")); // refused while the preview reads
+        gate.Set();
+        await pv;
+        await u.ApplyRename();
+        Assert.True(fs.Exists(dir + @"\x_a.txt") && fs.Exists(dir + @"\x_b.txt"));
+    });
+
+    [Fact]
+    public Task A_folder_over_the_limit_is_finished_by_previewing_again() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Pictures\Molte";
+        for (var i = 0; i < 5100; i++)
+        {
+            fs.AddFile(dir + $@"\IMG_{i:D4}.jpg", 1);
+        }
+
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameFind = "IMG_";
+        u.RenameReplace = "Foto_";
+        await u.PreviewRename();
+        await u.ApplyRename();
+        await u.PreviewRename();
+        Assert.Equal(100, u.RenamePreview.Count(r => r.Changes));
+        await u.ApplyRename();
+        Assert.Equal(0, fs.Enumerate(dir, false, CancellationToken.None).Count(e => e.Path.Contains("IMG_", StringComparison.Ordinal)));
+    });
+
+    [Fact]
+    public Task Deleting_the_quarantine_after_an_undo_elsewhere_asks_nothing() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var c = shell.Cleaner;
+        await c.ScanAsync();
+        c.Review();
+        await c.Execute();
+        Assert.NotEmpty(c.QuarantineItems);
+        var h = (HistoryViewModel)shell.Pages["history"];
+        await h.RefreshAsync();
+        await h.UndoAsync(h.Rows.First(r => r.CanUndo));
+        var before = d.Log.Count;
+        await c.PurgeQuarantine();
+        await c.RestoreAll();
+        Assert.Equal(before, d.Log.Count); // no confirmation for files already back home
+        Assert.Empty(c.QuarantineItems);
+    });
 }

@@ -172,6 +172,26 @@ public abstract partial class PageViewModel : ObservableObject
     [RelayCommand]
     public void Cancel() => _work?.Cancel();
 
+    /// <summary>
+    /// One job at a time on a page: starts one only if nothing else of this page is running (its own «finally» would
+    /// otherwise clear the busy state and «Interrompi» of the other). Says why when it does not start.
+    /// </summary>
+    protected bool TryStartBusy(bool say = true)
+    {
+        if (IsBusy)
+        {
+            if (say)
+            {
+                Status = Loc.T("page.busy-wait");
+            }
+
+            return false;
+        }
+
+        IsBusy = true;
+        return true;
+    }
+
     protected CancellationToken BeginWork()
     {
         _work?.Dispose();

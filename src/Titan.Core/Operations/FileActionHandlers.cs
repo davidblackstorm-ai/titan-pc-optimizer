@@ -407,9 +407,16 @@ public sealed class QuarantinePurgeHandler : IActionHandler
         {
             var group = item.OperationId ?? item.Id;
             var inPlan = plan.Actions.Select(a => a.Param("itemId")).Where(id => id is not null).ToHashSet(StringComparer.Ordinal);
-            if (!_store.Items.Where(i => i.Source == item.Source && (i.OperationId ?? i.Id) == group).All(i => inPlan.Contains(i.Id)))
+            var members = _store.Items.Where(i => i.Source == item.Source && (i.OperationId ?? i.Id) == group).ToList();
+            if (!members.All(i => inPlan.Contains(i.Id)))
             {
                 return ActionOutcome.Skip(action.Id, PurgeWhole);
+            }
+
+            // A copy of the plugin that is there but cannot be opened would stay behind alone: then none goes.
+            if (members.Any(i => _fs.Probe(i.StoredPath) is { Identity: null }))
+            {
+                return ActionOutcome.Skip(action.Id, ReasonCodes.AccessDenied);
             }
         }
 

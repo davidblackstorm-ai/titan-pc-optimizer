@@ -82,7 +82,10 @@ public sealed partial class BackupViewModel : PageViewModel
             return;
         }
 
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         try
         {
             var engine = new BackupEngine(S.BackupIo) { Governor = S.Governor };
@@ -115,7 +118,10 @@ public sealed partial class BackupViewModel : PageViewModel
     [RelayCommand]
     public async Task VerifyAsync()
     {
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         try
         {
             var r = await Task.Run(() => new BackupEngine(S.BackupIo) { Governor = S.Governor }.VerifyAsync(BackupFolder, CancellationToken.None));
@@ -155,7 +161,10 @@ public sealed partial class BackupViewModel : PageViewModel
             return;
         }
 
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         try
         {
             var progress = new Progress<double>(v => Progress = v * 100);

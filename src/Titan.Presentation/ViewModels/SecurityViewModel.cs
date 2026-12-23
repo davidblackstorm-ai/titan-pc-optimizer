@@ -42,7 +42,11 @@ public sealed partial class SecurityViewModel : PageViewModel
 
     private async Task RefreshCoreAsync()
     {
-        IsBusy = true;
+        if (!TryStartBusy(say: false))
+        {
+            return;
+        }
+
         try
         {
             var r = await S.Sentinel.RunAsync("security.status", _ => Task.Run(() => S.Security.Read()), TimeSpan.FromSeconds(45));
@@ -102,7 +106,10 @@ public sealed partial class SecurityViewModel : PageViewModel
             return;
         }
 
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         var res = await OffUiAsync("security.authenticode", () => S.Authenticode.Verify(f), TimeSpan.FromSeconds(30));
         IsBusy = false;
         if (!res.Ok || res.Value is null)

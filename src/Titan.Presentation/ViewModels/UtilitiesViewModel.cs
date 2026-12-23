@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VoltMachyne.Titan.Core.Safeguard;
+using VoltMachyne.Titan.Core.Sentinel;
 using VoltMachyne.Titan.Core.SystemInfo;
 using VoltMachyne.Titan.Core.Updates;
 using VoltMachyne.Titan.Core.Utilities;
@@ -37,7 +38,10 @@ public sealed partial class UtilitiesViewModel : PageViewModel
     [RelayCommand]
     public async Task LoadProgramsAsync()
     {
-        IsBusy = true;
+        if (!TryStartBusy(say: false))
+        {
+            return;
+        }
         try
         {
             var r = await S.Sentinel.RunAsync("utilities.programs", _ => Task.Run(() => S.Programs.List()), TimeSpan.FromSeconds(60));
@@ -82,7 +86,10 @@ public sealed partial class UtilitiesViewModel : PageViewModel
     [RelayCommand]
     public async Task LoadUpgradesAsync()
     {
-        IsBusy = true;
+        if (!TryStartBusy(say: false))
+        {
+            return;
+        }
         UpdatesStatus = Loc.T("utilities.winget-checking");
         try
         {
@@ -186,7 +193,10 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         }
 
         ChecksumFile = f;
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         try
         {
             var ct = BeginWork();
@@ -279,34 +289,54 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         var rule = new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
         var folder = c.CanonicalPath!;
         var total = 0;
-        var preview = await OffUiAsync("utilities.rename-preview", () =>
+        if (!TryStartBusy())
         {
-            var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
-            var allFiles = all.Where(e => !e.IsDirectory && !e.IsReparsePoint)
-                .OrderBy(e => WindowsPath.GetFileName(e.Path), StringComparer.CurrentCultureIgnoreCase).ToList();
-            var files = allFiles.Take(5000).ToList();
-            total = allFiles.Count;
-            // Files the rename itself refuses (hard links, cloud files not downloaded) are kept out of the batch here,
-            // so one of them never cancels the whole batch after a «ready». Only the files kept are looked at closely.
-            var unusable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var f in files)
-            {
-                var e = S.FileSystem.Probe(f.Path) ?? f;
-                if (e.LinkCount > 1 || e.IsCloudPlaceholder || f.IsCloudPlaceholder)
-                {
-                    unusable[f.Path] = e.IsCloudPlaceholder || f.IsCloudPlaceholder ? ReasonCodes.CloudPlaceholder : ReasonCodes.HardLink;
-                }
-            }
+            return;
+        }
 
-            var names = files.Select(e => WindowsPath.GetFileName(e.Path)).ToList();
-            // Folders, links and files beyond the first 5000: a new name may never take one of theirs.
-            var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Concat(allFiles.Skip(5000))
-                .Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
-            var scope = new OperationScope("rename", [folder]);
-            return BatchRename.Preview(folder, names, rule, others, S.Policy.InFolderOfAProject,
-                p => unusable.TryGetValue(p, out var why) ? why : S.Policy.CheckTarget(p, scope) is { Allowed: false } r ? r.ReasonCode : null);
-        }, TimeSpan.FromMinutes(2));
+        ModuleResult<IReadOnlyList<RenamePreviewItem>> preview;
+        try
+        {
+            preview = await OffUiAsync("utilities.rename-preview", () =>
+            {
+                var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
+                // Files the rule changes come first (by name), so a folder over the limit is finished by previewing again:
+                // the files already renamed never take the places of the ones still to do.
+                var listed = all.Where(e => !e.IsDirectory && !e.IsReparsePoint).ToList();
+                var changing = BatchRename.Preview(folder, listed.Select(e => WindowsPath.GetFileName(e.Path)).ToList(), rule)
+                    .Where(p => !string.Equals(p.OldName, p.NewName, StringComparison.Ordinal))
+                    .Select(p => p.OldName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var allFiles = listed.OrderBy(e => changing.Contains(WindowsPath.GetFileName(e.Path)) ? 0 : 1)
+                    .ThenBy(e => WindowsPath.GetFileName(e.Path), StringComparer.CurrentCultureIgnoreCase).ToList();
+                var files = allFiles.Take(5000).ToList();
+                total = allFiles.Count;
+                // Files the rename itself refuses (hard links, cloud files not downloaded) are kept out of the batch here,
+                // so one of them never cancels the whole batch after a «ready». Only the files kept are looked at closely.
+                var unusable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var f in files)
+                {
+                    var e = S.FileSystem.Probe(f.Path) ?? f;
+                    if (e.LinkCount > 1 || e.IsCloudPlaceholder || f.IsCloudPlaceholder)
+                    {
+                        unusable[f.Path] = e.IsCloudPlaceholder || f.IsCloudPlaceholder ? ReasonCodes.CloudPlaceholder : ReasonCodes.HardLink;
+                    }
+                }
+
+                var names = files.Select(e => WindowsPath.GetFileName(e.Path)).ToList();
+                // Folders, links and files beyond the first 5000: a new name may never take one of theirs.
+                var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Concat(allFiles.Skip(5000))
+                    .Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
+                var scope = new OperationScope("rename", [folder]);
+                return BatchRename.Preview(folder, names, rule, others, S.Policy.InFolderOfAProject,
+                    p => unusable.TryGetValue(p, out var why) ? why : S.Policy.CheckTarget(p, scope) is { Allowed: false } r ? r.ReasonCode : null);
+            }, TimeSpan.FromMinutes(2));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
         if (!SameRenameSetup(folder, rule))
         {
             return; // the folder or the rule changed while the folder was being read: this preview is for something else

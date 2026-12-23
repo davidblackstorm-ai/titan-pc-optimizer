@@ -42,4 +42,28 @@ public sealed class QuarantinePurgeAccessTests
         h.Store.Reload();
         Assert.Single(h.Store.Items);
     }
+
+    [Fact]
+    public void A_plugin_with_one_copy_that_cannot_be_opened_is_not_deleted_in_part()
+    {
+        var h = new ExecutorHarness();
+        var a = ExecutorHarness.Temp + @"\Synth.vst3.a.tmp";
+        var b = ExecutorHarness.Temp + @"\Synth.vst3.b.tmp";
+        h.Fs.AddFile(a);
+        h.Fs.AddFile(b);
+        PlannedAction Q(string id, string path) => h.Quarantine(id, path) with { Parameters = new Dictionary<string, string> { ["source"] = VoltMachyne.Titan.Core.Plugins.PluginRemoval.QuarantineSource } };
+        var plan = new OperationPlan("plugins", "t", h.TempScope, [Q("q0", a), Q("q1", b)], h.Time.Now);
+        Assert.Equal(2, h.Executor.Execute(plan, h.ConfirmAll(plan)).Succeeded);
+        var items = h.Store.Items.ToList();
+        Assert.All(items, i => Assert.Equal(VoltMachyne.Titan.Core.Plugins.PluginRemoval.QuarantineSource, i.Source));
+        var locked = items[1];
+        var fs = new NoIdentity(h.Fs, locked.StoredPath);
+        var ex = new OperationExecutor([new QuarantinePurgeHandler(fs, h.Store)], h.Gate, h.Audit, h.Time);
+        var actions = items.Select((it, n) => new PlannedAction("p" + n, ActionKind.PurgeQuarantineItem, it.StoredPath, h.Fs.Probe(it.StoredPath)!.Identity, 1, RiskLevel.Medium, "purge", false, new Dictionary<string, string> { ["itemId"] = it.Id })).ToList();
+        var pp = new OperationPlan("quarantine", "purge", h.Store.Scope, actions, h.Time.Now);
+        var r = ex.Execute(pp, h.ConfirmAll(pp));
+        Assert.Equal(0, r.Succeeded);
+        Assert.All(items, i => Assert.True(h.Fs.Exists(i.StoredPath))); // the plugin stays whole in the quarantine
+        Assert.Equal(2, h.Store.Items.Count);
+    }
 }

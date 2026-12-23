@@ -353,6 +353,7 @@ public sealed partial class CleanerViewModel : PageViewModel
     /// <summary>Conflict-safe restore: a name taken again gets «(ripristinato)», never an overwrite (same plan as «Cronologia»).</summary>
     private async Task RestoreItemsAsync(IReadOnlyList<QuarantineItem> items)
     {
+        items = await StillInQuarantineAsync(items);
         if (items.Count == 0)
         {
             Status = Loc.T("op.nothing-to-do");
@@ -383,6 +384,32 @@ public sealed partial class CleanerViewModel : PageViewModel
         await RefreshQuarantineAsync();
     }
 
+    /// <summary>
+    /// Only the copies still in the quarantine now (another page, e.g. «Cronologia», may have put some back meanwhile):
+    /// the confirmation never lists files that are already home. The list on screen is refreshed when it was behind.
+    /// </summary>
+    private async Task<IReadOnlyList<QuarantineItem>> StillInQuarantineAsync(IReadOnlyList<QuarantineItem> items)
+    {
+        if (items.Count == 0)
+        {
+            return items;
+        }
+
+        var now = (await OffUiAsync("cleaner.quarantine-now", () => S.Quarantine.Items.Select(i => i.Id).ToHashSet(StringComparer.Ordinal))).Value;
+        if (now is null)
+        {
+            return items;
+        }
+
+        var kept = items.Where(i => now.Contains(i.Id)).ToList();
+        if (kept.Count != items.Count)
+        {
+            await RefreshQuarantineAsync();
+        }
+
+        return kept;
+    }
+
     /// <summary>Permanent deletion of quarantined copies: separate plan, Medium risk, not reversible.</summary>
     [RelayCommand]
     public async Task PurgeQuarantine() => await PurgeItemsAsync(QuarantineItems.ToList(), "cleaner.purge-title");
@@ -390,6 +417,7 @@ public sealed partial class CleanerViewModel : PageViewModel
     /// <returns>True when the deletion plan was carried out.</returns>
     private async Task<bool> PurgeItemsAsync(IReadOnlyList<QuarantineItem> items, string titleKey, string? summary = null)
     {
+        items = await StillInQuarantineAsync(items);
         if (items.Count == 0 || !CanModify)
         {
             Status = items.Count == 0 ? Loc.T("op.nothing-to-do") : ReadOnlyReason;
@@ -440,7 +468,10 @@ public sealed partial class CleanerViewModel : PageViewModel
                 return;
             }
 
-            IsBusy = true;
+            if (!TryStartBusy())
+            {
+                return;
+            }
             try
             {
                 // No timeout here: once Windows starts emptying, stopping halfway would not undo anything.

@@ -333,8 +333,12 @@ public sealed partial class PluginsViewModel : PageViewModel
     /// <summary>Scan of the standard folders, or only of the given ones (performance probe, tests).</summary>
     public async Task AnalyzeRootsAsync(IReadOnlyList<PluginRoot>? only)
     {
+        if (!TryStartBusy())
+        {
+            return; // a removal or restore of this page is running: the list is read again when it ends
+        }
+
         _signatures?.Cancel();
-        IsBusy = true;
         Status = Loc.T("plugins.scanning");
         var ct = BeginWork();
         try

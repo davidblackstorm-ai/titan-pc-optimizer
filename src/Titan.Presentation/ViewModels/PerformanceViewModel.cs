@@ -71,7 +71,11 @@ public sealed partial class PerformanceViewModel : PageViewModel
 
     private async Task RefreshCoreAsync()
     {
-        IsBusy = true;
+        if (!TryStartBusy(say: false))
+        {
+            return; // a change of this page is running: it reads the list again when it ends
+        }
+
         try
         {
             // Each program file's signature is read off the window's thread, at most 200 entries, inside the same time limit.

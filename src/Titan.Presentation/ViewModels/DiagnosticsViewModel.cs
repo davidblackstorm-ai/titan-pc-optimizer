@@ -69,7 +69,10 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     [RelayCommand]
     public async Task RunDoctorAsync()
     {
-        IsBusy = true;
+        if (!TryStartBusy())
+        {
+            return;
+        }
         Status = Loc.T("diagnostics.running");
         try
         {

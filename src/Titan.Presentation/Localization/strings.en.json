@@ -1078,6 +1078,6 @@
  "reason.plugins.purge-whole": "A plugin is deleted for good only whole: some of its files have been in the quarantine for less than 7 days or were not in the choice",
  "settings.exclusions-unread": "These entries typed by hand in the settings file were not understood, so they protect nothing. Add the folder with the button below, or fix the file with TITAN closed:",
  "reason.startup.already": "It was already so (changed outside TITAN after the list was read): left as it was",
- "utilities.rename-first": "Only the first {0} of {1} files, by name: preview again afterwards for the rest.",
+ "utilities.rename-first": "Only the first {0} of {1} files (those to rename first): preview again afterwards for the rest.",
  "page.busy-wait": "Wait for the work in progress on this page to finish, then try again."
 }
