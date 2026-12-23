@@ -669,4 +669,21 @@ public sealed class NullJsonTests : IDisposable
 
         Assert.True(File.Exists(f));
     }
+
+    [Theory]
+    [InlineData("""{ "profile": 7, "profileDetected": true }""")]
+    [InlineData("""{ "profile": "7", "profileDetected": true }""")]
+    [InlineData("""{ "profile": -1, "profileDetected": true }""")]
+    [InlineData("""{ "theme": 5, "mode": 9 }""")]
+    public void A_choice_outside_the_known_ones_goes_back_to_the_default(string json)
+    {
+        var store = new JsonSettingsStore(Write("settings.json", json));
+        Assert.True(Enum.IsDefined(store.Current.Profile));
+        Assert.True(Enum.IsDefined(store.Current.Theme));
+        Assert.True(Enum.IsDefined(store.Current.Mode));
+        if (json.Contains("profile", StringComparison.Ordinal))
+        {
+            Assert.False(store.Current.ProfileDetected); // worked out from the hardware again
+        }
+    }
 }

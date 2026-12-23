@@ -78,7 +78,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public Choice<ThemeChoice> Theme
     {
-        get => Themes.First(t => t.Value == Settings.Theme);
+        get => Themes.FirstOrDefault(t => t.Value == Settings.Theme) ?? Themes[0];
         set => Save(Settings with { Theme = value.Value });
     }
 
@@ -103,7 +103,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public Choice<ResourceProfile> Profile
     {
-        get => ProfileChoices.First(p => p.Value == Settings.Profile);
+        get => ProfileChoices.FirstOrDefault(p => p.Value == Settings.Profile) ?? ProfileChoices.First(p => p.Value == ResourceProfile.Balanced);
         set
         {
             Save(Settings with { Profile = value.Value, ProfileDetected = true, ProfileReason = null });

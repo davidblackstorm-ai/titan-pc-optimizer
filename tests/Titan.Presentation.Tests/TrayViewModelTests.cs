@@ -187,4 +187,21 @@ public sealed class TrayViewModelTests
         vm.CloseBehavior = vm.CloseChoices.Single(c => !c.Value);
         Assert.False(s.Settings.Current.CloseToTray);
     }
+
+    [Fact]
+    public Task The_last_cleanup_stays_known_after_many_other_log_entries() => UiThread.RunAsync(async () =>
+    {
+        var (vm, s, shell, _, _) = Make();
+        await shell.Cleaner.ScanAsync();
+        shell.Cleaner.Review();
+        await shell.Cleaner.Execute();
+        for (var i = 0; i < 501; i++)
+        {
+            s.Audit.Write("other", "noise", "ok");
+        }
+
+        await vm.RefreshAsync();
+        Assert.NotEqual(Loc.T("tray.never"), vm.LastCleanupText);
+        Assert.Equal(Format.Date(s.Settings.Current.LastCleanupUtc!.Value), vm.LastCleanupText);
+    });
 }

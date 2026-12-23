@@ -185,9 +185,20 @@ public sealed partial class TrayViewModel : ObservableObject
         try
         {
             await RefreshDrivesAsync().ConfigureAwait(true);
-            var cleanup = await _s.Sentinel.RunAsync("tray.audit", _ => Task.Run(() => _s.Audit.ReadRecent(500)
-                .Where(e => e.Module == "cleaning" && e.Event == "operation.end").Select(e => (DateTimeOffset?)e.TimestampUtc).FirstOrDefault()), TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-            LastCleanupText = cleanup.Ok && cleanup.Value is { } when ? Format.Date(when) : Loc.T("tray.never");
+            if (_s.Settings.Current.LastCleanupUtc is { } saved)
+            {
+                LastCleanupText = Format.Date(saved);
+            }
+            else
+            {
+                // Older settings without the date: the log of this month, only cleanups that moved at least one file.
+                var cleanup = await _s.Sentinel.RunAsync("tray.audit", _ => Task.Run(() => _s.Audit.ReadRecent(500)
+                    .Where(e => e.Module == "cleaning" && e.Event == "operation.end" && e.Outcome.StartsWith("ok=", StringComparison.Ordinal) && !e.Outcome.StartsWith("ok=0;", StringComparison.Ordinal))
+                    .Select(e => (DateTimeOffset?)e.TimestampUtc).FirstOrDefault()), TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                LastCleanupText = !cleanup.Ok ? Loc.T("tray.not-available")
+                    : cleanup.Value is { } when ? Format.Date(when)
+                    : Loc.T("tray.never");
+            }
             var q = await _s.Sentinel.RunAsync("tray.quarantine", _ => Task.Run(() => _s.Quarantine.Items), TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             if (q.Ok && q.Value is { } items)
             {

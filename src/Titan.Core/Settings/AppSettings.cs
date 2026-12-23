@@ -57,6 +57,9 @@ public sealed record AppSettings
     /// <summary>When the last analysis ended (shown on the Home page), and how much it found that can be freed.</summary>
     public DateTimeOffset? LastCheckUtc { get; init; }
 
+    /// <summary>When a cleanup last moved at least one file (shown in the tray; kept here, not read back from the log).</summary>
+    public DateTimeOffset? LastCleanupUtc { get; init; }
+
     public long LastCheckBytes { get; init; }
 
     /// <summary>
@@ -526,7 +529,25 @@ public sealed class JsonSettingsStore : ISettingsStore
     private static AppSettings WithoutBlankEntries(AppSettings s)
     {
         static IReadOnlyList<string> C(IReadOnlyList<string>? l) => (l ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
-        return s with { PathExclusions = C(s.PathExclusions), ProtectedPlugins = C(s.ProtectedPlugins), ProtectedPluginPaths = C(s.ProtectedPluginPaths) };
+        s = s with { PathExclusions = C(s.PathExclusions), ProtectedPlugins = C(s.ProtectedPlugins), ProtectedPluginPaths = C(s.ProtectedPluginPaths) };
+        // A hand-edited value outside the known choices (e.g. «"profile": 7») goes back to the default, so no page or
+        // text ever meets a choice it does not know; the profile is then worked out from the hardware again.
+        if (!Enum.IsDefined(s.Theme))
+        {
+            s = s with { Theme = ThemeChoice.System };
+        }
+
+        if (!Enum.IsDefined(s.Mode))
+        {
+            s = s with { Mode = AppMode.Simple };
+        }
+
+        if (!Enum.IsDefined(s.Profile))
+        {
+            s = s with { Profile = Resources.ResourceProfile.Balanced, ProfileDetected = false };
+        }
+
+        return s;
     }
 
     /// <summary>True when one of the protection lists is written more than once (letter case ignored) at the top level.</summary>

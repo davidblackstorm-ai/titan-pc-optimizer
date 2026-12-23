@@ -304,7 +304,7 @@ public sealed partial class CleanerViewModel : PageViewModel
         {
             // Home's «da liberare» counts only what is still there after this cleanup.
             var left = Math.Max(0, S.Settings.Current.LastCheckBytes - report.BytesAffected);
-            S.Settings.Save(S.Settings.Current with { LastCheckBytes = left });
+            S.Settings.Save(S.Settings.Current with { LastCheckBytes = left, LastCleanupUtc = report.Succeeded > 0 ? S.Clock.Now : S.Settings.Current.LastCleanupUtc });
             _plan = null;
             PreviewItems.Clear();
             HasScanned = false;
