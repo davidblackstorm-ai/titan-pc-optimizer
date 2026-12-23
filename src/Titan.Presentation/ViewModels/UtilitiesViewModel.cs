@@ -194,11 +194,15 @@ public sealed partial class UtilitiesViewModel : PageViewModel
             return;
         }
 
-        ChecksumFile = f;
         if (!TryStartBusy())
         {
             return;
         }
+
+        // A new file: the previous file's hash and result never stay next to it (while reading, after a failure, after Stop).
+        ChecksumFile = f;
+        ComputedHash = string.Empty;
+        ChecksumResult = string.Empty;
         try
         {
             var ct = BeginWork();
@@ -212,13 +216,21 @@ public sealed partial class UtilitiesViewModel : PageViewModel
                 ct);
             ChecksumResult = string.IsNullOrWhiteSpace(ExpectedHash) ? string.Empty : Loc.T(Checksum.Matches(ComputedHash, ExpectedHash) ? "utilities.hash-match" : "utilities.hash-mismatch");
         }
-        catch (IOException ex)
+        catch (FileNotFoundException)
         {
-            ChecksumResult = ex.Message;
+            ChecksumResult = Format.Reason(ReasonCodes.NotFound);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (DirectoryNotFoundException)
         {
-            ChecksumResult = ex.Message;
+            ChecksumResult = Format.Reason(ReasonCodes.NotFound);
+        }
+        catch (IOException)
+        {
+            ChecksumResult = Format.Reason(ReasonCodes.InUse);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ChecksumResult = Format.Reason(ReasonCodes.AccessDenied);
         }
         catch (OperationCanceledException)
         {
@@ -451,6 +463,7 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         }
 
         LockFile = f;
+        Lockers.Clear(); // the previous file's programs never stay next to this one
         var r = await OffUiAsync("utilities.locks", () => S.Locks.WhoLocks(f));
         if (!r.Ok)
         {

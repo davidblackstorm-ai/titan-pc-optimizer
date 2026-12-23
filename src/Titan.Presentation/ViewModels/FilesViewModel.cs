@@ -265,8 +265,11 @@ public sealed partial class FilesViewModel : PageViewModel
     /// </summary>
     protected override string? RefuseQuarantine(IReadOnlyList<string> paths)
     {
+        // Counted on the disk, not on the list: a copy deleted outside TITAN since the analysis is not a copy that stays.
         var set = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return _allGroups.Any(g => g.Group.Files.Count > 0 && g.Group.Files.All(f => set.Contains(f.Path))) ? Loc.T("files.last-copy") : null;
+        return _allGroups.Any(g => g.Group.Files.Count > 0 && g.Group.Files.Any(f => set.Contains(f.Path))
+                && !g.Group.Files.Any(f => !set.Contains(f.Path) && S.FileSystem.Probe(f.Path) is not null))
+            ? Loc.T("files.last-copy") : null;
     }
 
     protected override void OnItemsRemoved(IReadOnlyCollection<string> paths)
@@ -393,7 +396,8 @@ public sealed partial class FilesViewModel : PageViewModel
         if (report is { Executed: true })
         {
             // Only groups whose copies really went to the Recycle Bin leave the list; the others stay, with the reason in the status.
-            var done = report.Outcomes.Where(o => o.Status == ActionStatus.Succeeded).Select(o => o.ActionId).ToHashSet(StringComparer.Ordinal);
+            // A copy found missing (deleted outside TITAN meanwhile) is gone as well: it never stays listed as a copy.
+            var done = report.Outcomes.Where(o => o.Status == ActionStatus.Succeeded || o.ReasonCode == ReasonCodes.NotFound).Select(o => o.ActionId).ToHashSet(StringComparer.Ordinal);
             var targetsDone = plan.Actions.Where(a => done.Contains(a.Id)).Select(a => a.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var g in chosen)
             {

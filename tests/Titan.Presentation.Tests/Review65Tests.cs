@@ -61,3 +61,118 @@ public sealed class Review65Tests
         Assert.Equal(Loc.T("history.list-too-old"), row.UndoText);
     }
 }
+
+public sealed class Review66Tests
+{
+    [Fact]
+    public Task Months_of_small_changes_never_draw_thousands_of_rows_at_once() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var s = DemoServices.Create(new ScriptedDialogService { Answer = true }, null, AppMode.Advanced);
+        for (var i = 0; i < 1000; i++)
+        {
+            s.Audit.Write("items", "operation.start", "approved", "o" + i, detail: "Item actions");
+            s.Audit.Write("items", "action.QuarantineFile", "Succeeded:ok", "o" + i, $@"C:\Users\Demo\{i}.txt", "q" + i);
+        }
+
+        var h = (HistoryViewModel)new ShellViewModel(s).Pages["history"];
+        await h.RefreshAsync();
+        Assert.Equal(HistoryViewModel.PageSize, h.Rows.Count);
+        Assert.Equal("o999", h.Rows[0].Entry.OperationId); // newest first
+        Assert.True(h.HasMore);
+        h.ShowMore();
+        Assert.Equal(2 * HistoryViewModel.PageSize, h.Rows.Count);
+    });
+}
+
+public sealed class Review66BTests
+{
+    [Fact]
+    public Task A_copy_deleted_outside_titan_never_lets_the_last_real_copy_go() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Documents\Dup3";
+        var content = Enumerable.Range(0, 4096).Select(i => (byte)(i % 251)).ToArray();
+        foreach (var n in new[] { "a.wav", "b.wav", "c.wav" })
+        {
+            fs.AddFile(dir + "\\" + n, content.Length);
+            fs.SetContent(dir + "\\" + n, content);
+        }
+
+        var files = (FilesViewModel)shell.Pages["files"];
+        files.Folder = dir;
+        files.MinSizeKb = 1;
+        await files.FindDuplicatesAsync();
+        var group = Assert.Single(files.Groups);
+        var others = group.Group.Files.Select(f => f.Path).Where(p => !p.Equals(group.Keep, StringComparison.OrdinalIgnoreCase)).ToList();
+        fs.RemoveOutside(others[1]); // deleted in Explorer after the analysis
+        group.IsSelected = true;
+        await files.RecycleSelected();
+        Assert.False(fs.Exists(others[0]));
+        Assert.Empty(files.Groups); // nothing phantom left listed
+
+        // Same group found again: only the kept copy and a phantom row would be left. The last real copy is refused.
+        fs.AddFile(others[0], content.Length);
+        fs.SetContent(others[0], content);
+        await files.FindDuplicatesAsync();
+        var again = Assert.Single(files.Groups);
+        var phantom = again.Group.Files.Select(f => f.Path).First(p => !p.Equals(again.Keep, StringComparison.OrdinalIgnoreCase));
+        fs.RemoveOutside(phantom);
+        await files.QuarantineItemCommand.ExecuteAsync(again.Keep);
+        Assert.Equal(Loc.T("files.last-copy"), files.Status);
+        Assert.True(fs.Exists(again.Keep));
+    });
+
+    [Fact]
+    public Task A_file_that_cannot_be_read_never_shows_the_previous_hash_or_a_match() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var dir = Path.Combine(Path.GetTempPath(), "titan-sum-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var a = Path.Combine(dir, "a.txt");
+            File.WriteAllText(a, "hello");
+            var d = new ScriptedDialogService { Answer = true, File = a };
+            var u = (UtilitiesViewModel)new ShellViewModel(DemoServices.Create(d, null, AppMode.Advanced)).Pages["utilities"];
+            await u.ComputeChecksumAsync();
+            var hashA = u.ComputedHash;
+            Assert.False(string.IsNullOrEmpty(hashA));
+            d.File = Path.Combine(dir, "missing.txt");
+            await u.ComputeChecksumAsync();
+            Assert.Equal(string.Empty, u.ComputedHash);
+            u.ExpectedHash = hashA;
+            Assert.NotEqual(Loc.T("utilities.hash-match"), u.ChecksumResult);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    });
+
+    [Fact]
+    public Task A_lock_check_that_fails_never_shows_the_previous_files_programs() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "en";
+        var d = new ScriptedDialogService { Answer = true, File = @"C:\Users\Demo\Music\a.wav" };
+        var s = DemoServices.Create(d, null, AppMode.Advanced) with { Locks = new OneLockThenFail() };
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        await u.InspectLockCommand.ExecuteAsync(null);
+        Assert.Single(u.Lockers);
+        d.File = @"C:\Users\Demo\Videos\big.mkv";
+        await u.InspectLockCommand.ExecuteAsync(null);
+        Assert.Empty(u.Lockers);
+    });
+
+    private sealed class OneLockThenFail : VoltMachyne.Titan.Core.SystemInfo.IFileLockInspector
+    {
+        private int _n;
+
+        public IReadOnlyList<VoltMachyne.Titan.Core.SystemInfo.LockingProcess>? WhoLocks(string path) =>
+            _n++ == 0 ? [new(4242, "Ableton Live", "app")] : throw new InvalidOperationException("provider error");
+    }
+}

@@ -975,6 +975,8 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <Button Content="{l:Tr history.show-more}" Command="{Binding ShowMoreCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+              Visibility="{Binding HasMore, Converter={StaticResource Visible}}" AutomationProperties.Name="{l:Tr history.show-more}" />
     </StackPanel>
   </DataTemplate>
 

@@ -1088,5 +1088,7 @@
  "files.report-stale": "Since the analysis you moved {0} files: the totals and the map still count them. Press «Analyze folder» to update them.",
  "reason.fs.not-a-folder": "A file with the same name now stands where the folder was: skipped",
  "history.count-partial": "{0} succeeded (list older than what TITAN reads here)",
- "history.list-too-old": "Too old to undo from here: many other changes came after it and its full list is no longer read"
+ "history.list-too-old": "Too old to undo from here: many other changes came after it and its full list is no longer read",
+ "history.show-more": "Show earlier",
+ "reason.backup.restore-disk-full": "Disk full during the restore: the files already restored stay in the chosen folder, the half-written one was removed. Free some space and restore into a new folder."
 }

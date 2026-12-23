@@ -60,6 +60,22 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     public ObservableCollection<HistoryRow> Rows { get; } = [];
 
+    /// <summary>Rows shown at first and added by each «Mostra precedenti»: the page stays quick with months of changes.</summary>
+    public const int PageSize = 200;
+
+    private IReadOnlyList<HistoryEntry> _all = [];
+    private int _shown = PageSize;
+
+    public bool HasMore => _all.Count > Rows.Count;
+
+    [RelayCommand]
+    public void ShowMore()
+    {
+        _shown += PageSize;
+        PerformanceViewModel.Fill(Rows, _all.Take(_shown).Select(e => new HistoryRow(e)));
+        OnPropertyChanged(nameof(HasMore));
+    }
+
     public bool IsEmpty => Rows.Count == 0;
 
     public override Task ActivateAsync() => RefreshAsync();
@@ -68,7 +84,9 @@ public sealed partial class HistoryViewModel : PageViewModel
     public async Task RefreshAsync()
     {
         var r = await OffUiAsync("history.read", () => HistoryService.Build(S.Audit.ReadRecent(MaxLogEntries)));
-        PerformanceViewModel.Fill(Rows, (r.Value ?? []).Select(e => new HistoryRow(e)));
+        _all = r.Value ?? [];
+        PerformanceViewModel.Fill(Rows, _all.Take(_shown).Select(e => new HistoryRow(e)));
+        OnPropertyChanged(nameof(HasMore));
         Status = r.Ok ? string.Empty : Format.Reason(r.Code);
         OnPropertyChanged(nameof(IsEmpty));
     }

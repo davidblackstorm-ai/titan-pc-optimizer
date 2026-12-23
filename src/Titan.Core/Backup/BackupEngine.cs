@@ -535,6 +535,13 @@ public sealed class BackupEngine
             return new BackupResult(false, "backup.manifest-traversal", m, 0, 0);
         }
 
+        // Room checked first, as for a backup: a restore never fills the drive half-way.
+        var free = _io.FreeBytes(target);
+        if (free is { } room && room < m.Files.Sum(f => f.Size) + (64L * 1024 * 1024))
+        {
+            return new BackupResult(false, "backup.not-enough-space", m, 0, 0);
+        }
+
         try
         {
             _io.CreateDirectory(target);
@@ -607,7 +614,7 @@ public sealed class BackupEngine
                     TryDeletePartial(dst);
                 }
 
-                return new BackupResult(false, "backup.disk-full", m, n, done);
+                return new BackupResult(false, "backup.restore-disk-full", m, n, done);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

@@ -62,6 +62,9 @@ public sealed class InMemoryFileSystem : ISecureFileSystem
 
     public bool Exists(string path) => _nodes.ContainsKey(path);
 
+    /// <summary>A file deleted by someone else (Explorer, another program): no mutation is recorded for TITAN.</summary>
+    public void RemoveOutside(string path) => _nodes.Remove(path);
+
     public IEnumerable<string> AllPaths => _nodes.Keys;
 
     public FileEntry? Probe(string canonicalPath)

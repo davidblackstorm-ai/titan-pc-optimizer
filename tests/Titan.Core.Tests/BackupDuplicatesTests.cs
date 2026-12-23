@@ -45,6 +45,47 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_restore_onto_a_drive_too_small_is_refused_before_writing_anything()
+    {
+        var engine = new BackupEngine(new LocalBackupIo());
+        var dst = Path.Combine(_root, "bk");
+        Assert.True((await engine.CreateAsync(Src, dst, null, CancellationToken.None)).Success);
+        var target = Path.Combine(_root, "restored");
+        var rr = await new BackupEngine(new SmallDiskIo(new LocalBackupIo(), 1000)).RestoreAsync(dst, target, null, CancellationToken.None);
+        Assert.Equal("backup.not-enough-space", rr.Code);
+        Assert.False(Directory.Exists(target));
+    }
+
+    [Fact]
+    public async Task A_disk_filling_up_during_a_restore_never_says_the_space_was_freed()
+    {
+        var engine = new BackupEngine(new LocalBackupIo());
+        var dst = Path.Combine(_root, "bk");
+        Assert.True((await engine.CreateAsync(Src, dst, null, CancellationToken.None)).Success);
+        var rr = await new BackupEngine(new FullDiskIo(10)).RestoreAsync(dst, Path.Combine(_root, "restored"), null, CancellationToken.None);
+        Assert.Equal("backup.restore-disk-full", rr.Code);
+    }
+
+    private sealed class SmallDiskIo(IBackupIo inner, long free) : IBackupIo
+    {
+        public IEnumerable<(string Relative, long Size, DateTime LastWriteUtc, bool IsLink)> EnumerateFiles(string root, CancellationToken cancellationToken) => inner.EnumerateFiles(root, cancellationToken);
+
+        public Stream OpenRead(string path) => inner.OpenRead(path);
+
+        public Stream CreateNew(string path) => inner.CreateNew(path);
+
+        public bool FileExists(string path) => inner.FileExists(path);
+
+        public bool DirectoryExistsAndNotEmpty(string path) => inner.DirectoryExistsAndNotEmpty(path);
+
+        public void CreateDirectory(string path) => inner.CreateDirectory(path);
+
+        public void DeleteOwnPartialFile(string path) => inner.DeleteOwnPartialFile(path);
+
+        public long? FreeBytes(string path) => free;
+    }
+
+    [Fact]
     public async Task A_missing_source_is_a_clear_answer_never_an_exception()
     {
         var engine = new BackupEngine(new LocalBackupIo());
