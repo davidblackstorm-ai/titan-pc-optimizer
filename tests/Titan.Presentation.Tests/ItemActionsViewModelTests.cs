@@ -221,6 +221,26 @@ public sealed class ItemActionsViewModelTests
     });
 
     [Fact]
+    public Task An_undo_where_an_entry_was_already_switched_back_elsewhere_is_marked_done() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var perf = (PerformanceViewModel)shell.Pages["performance"];
+        await perf.ActivateAsync();
+        var row = perf.Startup.First(r => r.Item.Name == "Chat App" && r.Item.Enabled);
+        await perf.ToggleAsync(row);                // TITAN switches it off
+        s.Startup.SetEnabled(row.Item.Id, true);    // switched back on in Task Manager
+        var history = (HistoryViewModel)shell.Pages["history"];
+        await history.ActivateAsync();
+        var h = history.Rows.First(r => r.CanUndo && r.Entry.Module == "startup");
+        await history.UndoCommand.ExecuteAsync(h);
+        await history.ActivateAsync();
+        Assert.DoesNotContain(history.Rows, r => r.CanUndo && r.Entry.Module == "startup");
+    });
+
+    [Fact]
     public Task A_copy_that_went_to_the_recycle_bin_leaves_its_group_even_if_another_could_not() => UiThread.RunAsync(async () =>
     {
         Loc.Instance.Language = "it";
@@ -726,6 +746,28 @@ public sealed class RenamePreviewKeepsUnusableFilesTests
         await u.ApplyRename();
         Assert.Empty(d.Log);
         Assert.True(fs.Exists(a + @"\IMG_1.jpg"));
+    });
+
+    [Fact]
+    public Task In_a_folder_over_the_limit_a_new_name_never_takes_the_name_of_a_file_left_out() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        const string dir = @"C:\Users\Demo\Pictures\Tante";
+        for (var i = 0; i <= 5000; i++)
+        {
+            fs.AddFile(dir + $@"\f{i:D4}.jpg", 1);
+        }
+
+        var u = (UtilitiesViewModel)new ShellViewModel(s).Pages["utilities"];
+        u.RenameFolder = dir;
+        u.RenameFind = "f0000";
+        u.RenameReplace = "f5000"; // the name of the one file beyond the first 5000
+        await u.PreviewRename();
+        Assert.Equal("rename.target-exists", u.RenamePreview.Single(r => r.OldName == "f0000.jpg").ProblemCode);
+        Assert.Contains("5001", u.Status, StringComparison.Ordinal);
     });
 
     [Fact]

@@ -141,13 +141,15 @@ public sealed partial class HistoryViewModel : PageViewModel
         var report = await ConfirmAndExecuteAsync(plan, "history.confirm-title", summaryOverride: summary);
         // «Già annullato» only when every step came back: after a partial undo the row keeps «Annulla», and a second undo
         // plans exactly what is still left (files still in the quarantine, entries still off).
-        if (report is { Executed: true } && report.Outcomes.Count > 0 && report.Outcomes.All(o => o.Status == ActionStatus.Succeeded))
+        // A startup entry already as it was before (switched back elsewhere) counts as done.
+        static bool Done(ActionOutcome o) => o.Status == ActionStatus.Succeeded || o.ReasonCode == StartupToggleHandler.AlreadySo;
+        if (report is { Executed: true } && report.Outcomes.Count > 0 && report.Outcomes.All(Done))
         {
             S.Audit.Write("history", HistoryService.UndoneEvent, "ok", target: e.OperationId);
         }
 
         string? partly = null;
-        if (report is { Executed: true } && report.Outcomes.Count > 0 && !report.Outcomes.All(o => o.Status == ActionStatus.Succeeded) && report.Outcomes.Any(o => o.Status == ActionStatus.Succeeded))
+        if (report is { Executed: true } && report.Outcomes.Count > 0 && !report.Outcomes.All(Done) && report.Outcomes.Any(o => o.Status == ActionStatus.Succeeded))
         {
             partly = Loc.F("history.partly-undone", report.Outcomes.Count(o => o.Status == ActionStatus.Succeeded), report.Outcomes.Count(o => o.Status != ActionStatus.Succeeded))
                 + PageViewModel.ReasonsText(report);

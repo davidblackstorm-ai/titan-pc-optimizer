@@ -197,7 +197,11 @@ public sealed class InMemoryFileSystem : ISecureFileSystem
 
     public Stream OpenReadNoFollow(string canonicalPath)
     {
-        var n = _nodes[canonicalPath];
+        if (!_nodes.TryGetValue(canonicalPath, out var n))
+        {
+            throw new FileNotFoundException(ReasonCodes.NotFound, canonicalPath); // as Windows does
+        }
+
         if (n.Reparse || n.Placeholder)
         {
             throw new IOException(ReasonCodes.ReparsePoint);

@@ -278,10 +278,14 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         // Listing a folder (slow disk, USB, antivirus) never runs on the window's thread.
         var rule = new RenameRule(RenameFind, RenameReplace, RenamePrefix, RenameSuffix, RenameNumbering);
         var folder = c.CanonicalPath!;
+        var total = 0;
         var preview = await OffUiAsync("utilities.rename-preview", () =>
         {
             var all = S.FileSystem.Enumerate(folder, false, CancellationToken.None, withIdentity: false).ToList();
-            var files = all.Where(e => !e.IsDirectory && !e.IsReparsePoint).Take(5000).ToList();
+            var allFiles = all.Where(e => !e.IsDirectory && !e.IsReparsePoint)
+                .OrderBy(e => WindowsPath.GetFileName(e.Path), StringComparer.CurrentCultureIgnoreCase).ToList();
+            var files = allFiles.Take(5000).ToList();
+            total = allFiles.Count;
             // Files the rename itself refuses (hard links, cloud files not downloaded) are kept out of the batch here,
             // so one of them never cancels the whole batch after a «ready». Only the files kept are looked at closely.
             var unusable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -295,7 +299,9 @@ public sealed partial class UtilitiesViewModel : PageViewModel
             }
 
             var names = files.Select(e => WindowsPath.GetFileName(e.Path)).ToList();
-            var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Folders, links and files beyond the first 5000: a new name may never take one of theirs.
+            var others = all.Where(e => e.IsDirectory || e.IsReparsePoint).Concat(allFiles.Skip(5000))
+                .Select(e => WindowsPath.GetFileName(e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             // The preview applies the same checks as the rename itself, so «ready» is never followed by a refusal.
             var scope = new OperationScope("rename", [folder]);
             return BatchRename.Preview(folder, names, rule, others, S.Policy.InFolderOfAProject,
@@ -317,7 +323,8 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         var problems = RenamePreview.Count(p => p.ProblemCode is not null and not BatchRename.ProtectedFile);
         var kept = RenamePreview.Count(p => p.ProblemCode == BatchRename.ProtectedFile);
         Status = (problems == 0 ? Loc.F("utilities.rename-ready", RenamePreview.Count(p => p.Changes)) : Loc.F("utilities.rename-problems", problems))
-            + (kept > 0 ? " " + Loc.F("utilities.rename-protected", kept) : string.Empty);
+            + (kept > 0 ? " " + Loc.F("utilities.rename-protected", kept) : string.Empty)
+            + (total > 5000 ? " " + Loc.F("utilities.rename-first", 5000, total) : string.Empty);
     }
 
     [RelayCommand]

@@ -147,7 +147,12 @@ public sealed partial class PerformanceViewModel : PageViewModel
     private async Task RefreshKeepingStatusAsync()
     {
         var said = Status;
-        await RefreshAsync();
+        if (_refreshing is { IsCompleted: false } running)
+        {
+            await running; // it read the list before the change: read it again
+        }
+
+        await (_refreshing = RefreshCoreAsync());
         if (string.IsNullOrEmpty(Status))
         {
             Status = said;

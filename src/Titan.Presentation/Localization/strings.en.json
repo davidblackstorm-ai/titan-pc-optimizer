@@ -1077,5 +1077,7 @@
  "plugins.restore-half": "«{0}» came back only in part: {1} files are already back in the plugin folder and could not be put back in the quarantine (a music program was opened meanwhile). The others stay in the quarantine. Close the music program and check the plugin folder.",
  "reason.plugins.purge-whole": "A plugin is deleted for good only whole: some of its files have been in the quarantine for less than 7 days or were not in the choice",
  "settings.exclusions-unread": "These entries typed by hand in the settings file were not understood, so they protect nothing. Add the folder with the button below, or fix the file with TITAN closed:",
- "reason.startup.already": "It was already so (changed outside TITAN after the list was read): left as it was"
+ "reason.startup.already": "It was already so (changed outside TITAN after the list was read): left as it was",
+ "utilities.rename-first": "Only the first {0} of {1} files, by name: preview again afterwards for the rest.",
+ "page.busy-wait": "Wait for the work in progress on this page to finish, then try again."
 }

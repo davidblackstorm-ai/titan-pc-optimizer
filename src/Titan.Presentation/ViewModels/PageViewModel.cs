@@ -392,6 +392,14 @@ public abstract partial class PageViewModel : ObservableObject
             return null;
         }
 
+        if (IsBusy)
+        {
+            // One thing at a time on a page: a change never runs while a scan of the same page is still reading (its
+            // result would then show files already moved), and «Interrompi» always stops what is on screen.
+            Status = Loc.T("page.busy-wait");
+            return null;
+        }
+
         var idSet = ids.ToHashSet(StringComparer.Ordinal);
         var approved = plan.Actions.Where(a => idSet.Contains(a.Id)).ToList();
         var maxRisk = approved.Max(a => a.Risk);
@@ -449,6 +457,14 @@ public abstract partial class PageViewModel : ObservableObject
         if (!CanModify)
         {
             Status = ReadOnlyReason;
+            return null;
+        }
+
+        if (IsBusy)
+        {
+            // One thing at a time on a page: a change never runs while a scan of the same page is still reading (its
+            // result would then show files already moved), and «Interrompi» always stops what is on screen.
+            Status = Loc.T("page.busy-wait");
             return null;
         }
 

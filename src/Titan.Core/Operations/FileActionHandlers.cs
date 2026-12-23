@@ -419,10 +419,17 @@ public sealed class QuarantinePurgeHandler : IActionHandler
         }
 
         var e = _fs.Probe(item.StoredPath);
-        if (e?.Identity is null)
+        if (e is null)
         {
-            _store.Remove(item.Id);
+            _store.Remove(item.Id); // really gone: the record goes too
             return ActionOutcome.Skip(action.Id, ReasonCodes.NotFound);
+        }
+
+        if (e.Identity is null)
+        {
+            // There but cannot be opened (permissions, antivirus): the record stays, so the copy stays visible and
+            // can be restored or deleted later.
+            return ActionOutcome.Skip(action.Id, ReasonCodes.AccessDenied);
         }
 
         if (action.Identity is null || !e.Identity.Value.SameObjectAndContent(action.Identity.Value))
@@ -437,7 +444,7 @@ public sealed class QuarantinePurgeHandler : IActionHandler
         }
 
         _fs.DeleteEmptyDirectory(WindowsPath.GetParent(item.StoredPath)!, _store.Scope);
-        _store.Remove(item.Id);
+        _store.TryRemove(item.Id); // the file is deleted: a list that cannot be written now is fixed at the next check
         return ActionOutcome.Ok(action.Id);
     }
 
