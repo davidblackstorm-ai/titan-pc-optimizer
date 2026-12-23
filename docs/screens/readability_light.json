@@ -1,9 +1,9 @@
 {
   "theme": "light",
-  "texts": 3496,
+  "texts": 3488,
   "smallestFontPx": 12,
   "smallestText": "POWERED BY VOLT MACHYNE",
   "lowestContrast": 5.3,
-  "lowestContrastText": "Protetto (predefinito)",
+  "lowestContrastText": "Protetto",
   "defects": []
 }
