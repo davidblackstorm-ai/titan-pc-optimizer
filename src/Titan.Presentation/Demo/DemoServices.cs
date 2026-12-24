@@ -182,13 +182,14 @@ public static class DemoServices
 
     private sealed class DemoStartup : IStartupProvider
     {
-        private readonly Dictionary<string, bool> _state = new() { ["u|Chat App"] = true, ["u|Game Launcher"] = true, ["m|SecurityHealth"] = true };
+        private readonly Dictionary<string, bool> _state = new() { ["u|Chat App"] = true, ["u|Game Launcher"] = true, ["m|SecurityHealth"] = true, ["task|\\Demo\\Sync at sign-in"] = true };
 
         public IReadOnlyList<StartupItem> List() =>
         [
             new("u|Chat App", "Chat App", "\"C:\\Users\\Demo\\AppData\\Local\\Chat\\chat.exe\" --minimized", "HKCU\\Run", StartupScope.CurrentUser, _state["u|Chat App"], true, null, "run"),
             new("u|Game Launcher", "Game Launcher", "\"C:\\Games\\launcher.exe\" -silent", "HKCU\\Run", StartupScope.CurrentUser, _state["u|Game Launcher"], true, null, "run"),
             new("m|SecurityHealth", "SecurityHealth", "C:\\Windows\\System32\\SecurityHealthSystray.exe", "HKLM\\Run", StartupScope.AllUsers, true, false, "startup.requires-admin", "run"),
+            new("task|\\Demo\\Sync at sign-in", "Sync at sign-in", "\"C:\\Users\\Demo\\AppData\\Local\\Sync\\sync.exe\" /background", "Task Scheduler \\Demo\\Sync at sign-in", StartupScope.CurrentUser, _state["task|\\Demo\\Sync at sign-in"], true, null, "task"),
         ];
 
         public FsResult SetEnabled(string itemId, bool enabled)

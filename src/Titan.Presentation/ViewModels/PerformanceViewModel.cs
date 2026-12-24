@@ -22,6 +22,14 @@ public sealed record StartupRow(StartupItem Item) : VoltMachyne.Titan.Core.Items
 
     public string ScopeText => Loc.T(Item.Scope == StartupScope.CurrentUser ? "startup.scope-user" : "startup.scope-all");
 
+    /// <summary>Where Windows keeps the entry, in words: the registry «Run» list, the Startup folder or Task Scheduler.</summary>
+    public string LocationText => Item.Kind switch
+    {
+        "task" => Loc.F("startup.where-task", Item.Location.StartsWith("Task Scheduler ", StringComparison.Ordinal) ? Item.Location["Task Scheduler ".Length..] : Item.Location),
+        "folder" => Loc.T("startup.where-folder"),
+        _ => Loc.F("startup.where-run", Item.Location),
+    };
+
     /// <summary>Authenticode of the program the entry starts (read only, from the file itself). Null: not checked or no file.</summary>
     public SignatureInfo? Signature { get; init; }
 

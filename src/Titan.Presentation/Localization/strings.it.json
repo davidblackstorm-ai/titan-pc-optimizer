@@ -1138,5 +1138,9 @@
  "items.copied": "Copiato: {0}",
  "utilities.installed-on": "Installato il",
  "utilities.open-folder": "Apri cartella",
- "utilities.no-install-folder": "Il programma non dice a Windows dove è installato."
+ "utilities.no-install-folder": "Il programma non dice a Windows dove è installato.",
+ "startup.where-task": "Utilità di pianificazione ({0})",
+ "startup.where-folder": "Cartella Esecuzione automatica",
+ "startup.where-run": "Registro di Windows ({0})",
+ "startup.col-where": "Dove"
 }

@@ -58,6 +58,50 @@ public class ProviderTests
     }
 
     [Fact]
+    public void A_logon_task_is_listed_and_switched_off_and_on_with_its_own_switch()
+    {
+        var name = "TitanLogon" + Guid.NewGuid().ToString("N")[..8];
+        var tn = @"\VoltMachyneTitanTests\" + name;
+        static (int Code, string Out) Schtasks(string args)
+        {
+            using var pr = Process.Start(new ProcessStartInfo("schtasks.exe", args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
+            var o = pr.StandardOutput.ReadToEnd() + pr.StandardError.ReadToEnd();
+            pr.WaitForExit(30_000);
+            return (pr.ExitCode, o);
+        }
+
+        var made = Schtasks($"/Create /TN \"{tn}\" /SC ONLOGON /TR \"C:\\Windows\\System32\\notepad.exe\" /RU \"{Environment.UserDomainName}\\{Environment.UserName}\" /IT /F");
+        Assert.True(made.Code == 0, made.Out);
+        try
+        {
+            using var root = Registry.CurrentUser.CreateSubKey(@"Software\VoltMachyneTitanTests\" + Guid.NewGuid().ToString("N"));
+            var p = new WindowsStartupProvider(root, null, @"\VoltMachyneTitanTests");
+            var task = p.List().Single(i => i.Kind == "task" && i.Name == name);
+            Assert.True(task.Enabled);
+            Assert.True(task.CanToggle, task.NotToggleableReasonCode);
+            Assert.Contains("notepad.exe", task.Command, StringComparison.OrdinalIgnoreCase);
+            Assert.True(p.SetEnabled(task.Id, false).Success);
+            Assert.False(p.List().Single(i => i.Id == task.Id).Enabled);
+            Assert.Contains("Disabled", Schtasks($"/Query /TN \"{tn}\" /FO LIST").Out, StringComparison.OrdinalIgnoreCase);
+            Assert.True(p.SetEnabled(task.Id, true).Success);
+            Assert.True(p.List().Single(i => i.Id == task.Id).Enabled);
+            Assert.Equal(0, Schtasks($"/Query /TN \"{tn}\"").Code); // the task itself is still there, never deleted
+            Record("logon-task.json", new { task.Name, task.Location, task.Command, task.Scope });
+        }
+        finally
+        {
+            Schtasks($"/Delete /TN \"{tn}\" /F");
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\VoltMachyneTitanTests", throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void Windows_own_tasks_are_never_listed()
+    {
+        Assert.DoesNotContain(new WindowsStartupProvider().List(), i => i.Kind == "task" && i.Location.Contains(@"\Microsoft\", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Real_startup_list_is_read_only_for_machine_entries()
     {
         var items = new WindowsStartupProvider().List();

@@ -539,6 +539,7 @@
               <DataGridTextColumn Header="{l:Tr performance.col-name}" Binding="{Binding Item.Name}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr performance.col-command}" Binding="{Binding Item.Command}" Width="3*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr startup.col-signature}" Binding="{Binding SignatureText}" Width="1.5*" MinWidth="110" ElementStyle="{StaticResource Cell.Wrap}" />
+              <DataGridTextColumn Header="{l:Tr startup.col-where}" Binding="{Binding LocationText}" Width="1.5*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr startup.toggle}" Binding="{Binding ScopeText}" Width="1.5*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr performance.col-state}" Binding="{Binding StateText}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTemplateColumn Header="{l:Tr ui.col-action}" Width="1.5*" MinWidth="130">

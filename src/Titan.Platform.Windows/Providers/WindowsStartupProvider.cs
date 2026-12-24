@@ -27,17 +27,19 @@ public sealed class WindowsStartupProvider : IStartupProvider
 
     private readonly RegistryKey _hkcu;
     private readonly string? _userStartupFolder;
+    private readonly string? _taskFolder;
 
     public WindowsStartupProvider()
-        : this(Registry.CurrentUser, Environment.GetFolderPath(Environment.SpecialFolder.Startup))
+        : this(Registry.CurrentUser, Environment.GetFolderPath(Environment.SpecialFolder.Startup), "\\")
     {
     }
 
-    /// <summary>Test seam: a private HKCU-like root and startup folder.</summary>
-    internal WindowsStartupProvider(RegistryKey hkcuRoot, string? userStartupFolder)
+    /// <summary>Test seam: a private HKCU-like root and startup folder; <paramref name="taskFolder"/> null reads no scheduled task.</summary>
+    internal WindowsStartupProvider(RegistryKey hkcuRoot, string? userStartupFolder, string? taskFolder = null)
     {
         _hkcu = hkcuRoot;
         _userStartupFolder = userStartupFolder;
+        _taskFolder = taskFolder;
     }
 
     public IReadOnlyList<StartupItem> List()
@@ -54,6 +56,11 @@ public sealed class WindowsStartupProvider : IStartupProvider
         }
 
         ReadFolder(_userStartupFolder, StartupScope.CurrentUser, list);
+        if (_taskFolder is not null)
+        {
+            LogonTasks.Read(_taskFolder, list);
+        }
+
         return list;
     }
 
@@ -68,6 +75,12 @@ public sealed class WindowsStartupProvider : IStartupProvider
         if (!item.CanToggle)
         {
             return FsResult.Fail(item.NotToggleableReasonCode ?? "startup.not-toggleable");
+        }
+
+        if (item.Kind == "task")
+        {
+            // The task's own «Attivata» switch, as in Task Scheduler: the task and its schedule are never deleted or changed.
+            return LogonTasks.SetEnabled(item.Id[LogonTasks.IdPrefix.Length..], enabled);
         }
 
         var keyPath = item.Kind == "folder" ? ApprovedFolder : ApprovedRun;
@@ -145,4 +158,158 @@ public sealed class WindowsStartupProvider : IStartupProvider
 
     private static bool IsApproved(RegistryKey? approved, string name) =>
         approved?.GetValue(name) is not byte[] b || b.Length == 0 || (b[0] & 0x01) == 0;
+}
+
+/// <summary>
+/// Scheduled tasks that start when someone signs in (or when Windows starts), outside Windows' own «\\Microsoft» folder.
+/// Read with Task Scheduler's own COM interface; the only change ever made is the task's «Enabled» switch, which Task
+/// Scheduler shows and restores exactly. Tasks of other accounts or of the system need admin rights: read-only.
+/// </summary>
+[SupportedOSPlatform("windows")]
+internal static class LogonTasks
+{
+    internal const string IdPrefix = "task|";
+    private const int TriggerBoot = 8;
+    private const int TriggerLogon = 9;
+
+    internal static void Read(string folder, List<StartupItem> list)
+    {
+        object? service = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("Schedule.Service");
+            if (type is null)
+            {
+                return;
+            }
+
+            service = Activator.CreateInstance(type);
+            dynamic svc = service!;
+            svc.Connect();
+            var me = Environment.UserDomainName + "\\" + Environment.UserName;
+            Walk(svc.GetFolder(folder), me, list, 0);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or FileNotFoundException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        {
+            // Task Scheduler not reachable: the other startup entries are still listed.
+        }
+        finally
+        {
+            if (service is not null && System.Runtime.InteropServices.Marshal.IsComObject(service))
+            {
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(service);
+            }
+        }
+    }
+
+    private static void Walk(dynamic folder, string me, List<StartupItem> list, int depth)
+    {
+        string path = folder.Path;
+        if (depth > 8 || path.StartsWith("\\Microsoft", StringComparison.OrdinalIgnoreCase))
+        {
+            return; // Windows' own tasks are never listed (nor changed)
+        }
+
+        foreach (dynamic t in folder.GetTasks(1 /* TASK_ENUM_HIDDEN */))
+        {
+            try
+            {
+                Add(t, me, list);
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+            {
+                // One unreadable task: skipped.
+            }
+        }
+
+        foreach (dynamic sub in folder.GetFolders(0))
+        {
+            try
+            {
+                Walk(sub, me, list, depth + 1);
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static void Add(dynamic t, string me, List<StartupItem> list)
+    {
+        dynamic def = t.Definition;
+        var atLogon = false;
+        foreach (dynamic trig in def.Triggers)
+        {
+            int kind = trig.Type;
+            atLogon |= kind is TriggerLogon or TriggerBoot;
+        }
+
+        if (!atLogon)
+        {
+            return;
+        }
+
+        var command = string.Empty;
+        foreach (dynamic a in def.Actions)
+        {
+            if ((int)a.Type == 0 /* TASK_ACTION_EXEC */)
+            {
+                string p = a.Path ?? string.Empty;
+                string args = a.Arguments ?? string.Empty;
+                command = (p.Contains(' ', StringComparison.Ordinal) ? "\"" + p + "\"" : p) + (args.Length > 0 ? " " + args : string.Empty);
+                break;
+            }
+        }
+
+        string name = t.Name;
+        string taskPath = t.Path;
+        string user = def.Principal.UserId ?? string.Empty;
+        var mine = user.Length > 0 && (user.Equals(me, StringComparison.OrdinalIgnoreCase) || user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase));
+        var scope = mine ? StartupScope.CurrentUser : StartupScope.AllUsers;
+        var (can, why) = !mine ? (false, "startup.requires-admin")
+            : WindowsStartupProvider.IsCritical(name, command) ? (false, "startup.critical")
+            : (true, (string?)null);
+        list.Add(new StartupItem(IdPrefix + taskPath, name, command, "Task Scheduler " + taskPath, scope, (bool)t.Enabled, can, why, "task"));
+    }
+
+    internal static FsResult SetEnabled(string taskPath, bool enabled)
+    {
+        object? service = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("Schedule.Service");
+            if (type is null)
+            {
+                return FsResult.Fail(ReasonCodes.NotFound);
+            }
+
+            service = Activator.CreateInstance(type);
+            dynamic svc = service!;
+            svc.Connect();
+            var cut = taskPath.LastIndexOf('\\');
+            dynamic folder = svc.GetFolder(cut <= 0 ? "\\" : taskPath[..cut]);
+            dynamic task = folder.GetTask(taskPath[(cut + 1)..]);
+            task.Enabled = enabled;
+            return (bool)task.Enabled == enabled ? FsResult.Ok : FsResult.Fail("startup.requires-admin");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return FsResult.Fail("startup.requires-admin");
+        }
+        catch (System.Runtime.InteropServices.COMException ex) when ((uint)ex.HResult == 0x80070005)
+        {
+            return FsResult.Fail("startup.requires-admin");
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return FsResult.Fail(ReasonCodes.NotFound);
+        }
+        finally
+        {
+            if (service is not null && System.Runtime.InteropServices.Marshal.IsComObject(service))
+            {
+                System.Runtime.InteropServices.Marshal.FinalReleaseComObject(service);
+            }
+        }
+    }
 }

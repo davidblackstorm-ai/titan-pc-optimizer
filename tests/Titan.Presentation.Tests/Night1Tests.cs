@@ -187,3 +187,27 @@ public sealed class Night1ProgramsTests
         Assert.Equal(Loc.T("utilities.no-install-folder"), u.Status);
     });
 }
+
+public sealed class Night2StartupTests
+{
+    [Fact]
+    public Task A_logon_task_is_listed_with_where_it_is_and_switched_off_and_back_from_the_history() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var s = DemoServices.Create(new ScriptedDialogService { Answer = true }, null, AppMode.Advanced);
+        var shell = new ShellViewModel(s);
+        var perf = (PerformanceViewModel)shell.Pages["performance"];
+        await perf.RefreshCommand.ExecuteAsync(null);
+        var task = Assert.Single(perf.Startup, r => r.Item.Kind == "task");
+        Assert.Equal(Loc.F("startup.where-task", @"\Demo\Sync at sign-in"), task.LocationText);
+        Assert.Equal(Loc.F("startup.where-run", "HKCU\\Run"), perf.Startup.First(r => r.Item.Name == "Chat App").LocationText);
+        await perf.ToggleCommand.ExecuteAsync(task);
+        Assert.False(s.Startup.List().Single(i => i.Kind == "task").Enabled);
+
+        var history = (HistoryViewModel)shell.Pages["history"];
+        await history.ActivateAsync();
+        var row = history.Rows.First(r => r.Entry.Undo == VoltMachyne.Titan.Core.History.UndoKind.StartupBack);
+        await history.UndoCommand.ExecuteAsync(row);
+        Assert.True(s.Startup.List().Single(i => i.Kind == "task").Enabled);
+    });
+}

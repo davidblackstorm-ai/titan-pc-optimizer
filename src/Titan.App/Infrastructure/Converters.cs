@@ -125,7 +125,7 @@ public sealed class QuarantineTextConverter : IValueConverter
             return string.Empty;
         }
 
-        return parameter as string switch
+        return (parameter as string) switch
         {
             "by" => Loc.T(q.Source switch { "plugins" => "quarantine.by-plugins", "duplicates" => "quarantine.by-duplicates", _ => "quarantine.by-files" }),
             "why" => VoltMachyne.Titan.Presentation.ViewModels.QuarantineReason.Text(q.Source),
