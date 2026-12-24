@@ -329,3 +329,17 @@ public sealed class Night2WingetTests
         Assert.True(Loc.Has("en", "winget.code." + key));
     }
 }
+
+public sealed class Night2MenuTests
+{
+    [Fact]
+    public void Programs_and_processes_point_at_their_folder_or_file_for_the_row_menu()
+    {
+        var prog = new VoltMachyne.Titan.Core.SystemInfo.InstalledProgram("id", "App", "Maker", "1.0", null, null, "x", null, VoltMachyne.Titan.Core.SystemInfo.StartupScope.CurrentUser, false, @"C:\Program Files\App");
+        Assert.Equal([@"C:\Program Files\App"], PageViewModel.PathsOf(prog));
+        Assert.Empty(PageViewModel.PathsOf(prog with { InstallLocation = null }));
+        var proc = new VoltMachyne.Titan.Core.SystemInfo.ProcessEntry(42, "app", 1, @"C:\Program Files\App\app.exe", null);
+        Assert.Equal([@"C:\Program Files\App\app.exe"], PageViewModel.PathsOf(proc));
+        Assert.Empty(PageViewModel.PathsOf(proc with { Path = null }));
+    }
+}

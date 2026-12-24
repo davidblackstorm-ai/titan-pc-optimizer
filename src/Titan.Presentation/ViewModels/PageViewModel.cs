@@ -240,6 +240,8 @@ public abstract partial class PageViewModel : ObservableObject
         LargeFile f => [f.Path],
         FolderSize f => [f.Path],
         IItemPath p => [p.ItemPath],
+        InstalledProgram { InstallLocation: { Length: > 0 } dir } => [dir],
+        ProcessEntry { Path: { Length: > 0 } exe } => [exe],
         IEnumerable list => list.Cast<object?>().SelectMany(PathsOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
         _ => [],
     };

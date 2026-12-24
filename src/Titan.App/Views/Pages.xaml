@@ -21,6 +21,17 @@
     <Separator />
     <MenuItem Header="{l:Tr items.details}" Command="{Binding ItemDetailsCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.details}" />
   </ContextMenu>
+  <!-- Rows that only point at a place (folders, programs, processes): show it, copy it, its properties. Changes nothing. -->
+  <ContextMenu x:Key="PathMenu" x:Shared="False" DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+    <MenuItem Header="{l:Tr items.reveal}" Command="{Binding RevealItemCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.reveal}" />
+    <MenuItem Header="{l:Tr items.copy-path}" Command="{Binding CopyItemPathCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.copy-path}" />
+    <MenuItem Header="{l:Tr items.copy-name}" Command="{Binding CopyItemNameCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.copy-name}" />
+    <MenuItem Header="{l:Tr items.properties}" Command="{Binding ItemPropertiesCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" AutomationProperties.Name="{l:Tr items.properties}" />
+  </ContextMenu>
+  <Style x:Key="Row.Paths" TargetType="DataGridRow">
+    <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+    <Setter Property="ContextMenu" Value="{StaticResource PathMenu}" />
+  </Style>
   <Style x:Key="Row.Items" TargetType="DataGridRow">
     <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
     <Setter Property="ContextMenu" Value="{StaticResource ItemMenu}" />
@@ -572,7 +583,7 @@
             <TextBlock Text="{l:Tr utilities.filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox x:Name="ProcessesFilter" Width="260" AutomationProperties.Name="{l:Tr list.filter}" ToolTip="{l:Tr list.filter-hint}" />
           </WrapPanel>
-          <DataGrid l:GridFilter.Text="{Binding Text, ElementName=ProcessesFilter}" ItemsSource="{Binding Processes}" AutomationProperties.Name="{l:Tr performance.processes}" MaxHeight="300">
+          <DataGrid l:GridFilter.Text="{Binding Text, ElementName=ProcessesFilter}" ItemsSource="{Binding Processes}" AutomationProperties.Name="{l:Tr performance.processes}" MaxHeight="300" RowStyle="{StaticResource Row.Paths}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{l:Tr performance.col-name}" Binding="{Binding Name}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="Auto" />
@@ -643,7 +654,7 @@
                      Visibility="{Binding Children.Count, Converter={StaticResource Visible}}"
                      AutomationProperties.Name="{l:Tr files.map}" AutomationProperties.HelpText="{l:Tr files.map-hint}" />
           <TextBlock Text="{l:Tr files.largest-folders}" FontWeight="SemiBold" Margin="0,4,0,4" />
-          <DataGrid ItemsSource="{Binding Children}" AutomationProperties.Name="{l:Tr files.largest-folders}" MaxHeight="260">
+          <DataGrid ItemsSource="{Binding Children}" AutomationProperties.Name="{l:Tr files.largest-folders}" MaxHeight="260" RowStyle="{StaticResource Row.Paths}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{l:Tr performance.col-name}" Binding="{Binding Path}" Width="4*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr cleaner.col-size}" Binding="{Binding Bytes, Converter={StaticResource Bytes}}" Width="Auto" />
@@ -1042,7 +1053,7 @@
             <TextBlock Text="{l:Tr utilities.filter}" VerticalAlignment="Center" Margin="0,0,8,8" />
             <TextBox Text="{Binding ProgramFilter, UpdateSourceTrigger=PropertyChanged}" Width="240" AutomationProperties.Name="{l:Tr utilities.filter}" />
           </WrapPanel>
-          <DataGrid ItemsSource="{Binding Programs}" AutomationProperties.Name="{l:Tr utilities.programs}" MaxHeight="320">
+          <DataGrid ItemsSource="{Binding Programs}" AutomationProperties.Name="{l:Tr utilities.programs}" MaxHeight="320" RowStyle="{StaticResource Row.Paths}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{l:Tr performance.col-name}" Binding="{Binding Name}" Width="3*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr utilities.publisher}" Binding="{Binding Publisher}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
