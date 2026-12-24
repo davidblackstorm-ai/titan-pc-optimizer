@@ -1190,5 +1190,11 @@
  "winget.code.downgrade": "È già installata una versione più nuova",
  "winget.code.policy": "Bloccato dalle regole del PC",
  "winget.code.not-supported": "Non supportato su questo PC",
- "winget.code.other": "Non riuscito (codice {0})"
+ "winget.code.other": "Non riuscito (codice {0})",
+ "files.reference-folders": "Cartelle di riferimento",
+ "files.reference-folder": "Cartelle di riferimento: i loro file non vengono mai spostati, qualunque cosa scegli.",
+ "files.reference-remove": "Togli",
+ "files.reference-added": "«{0}» è ora una cartella di riferimento: i suoi file non vengono mai spostati.",
+ "files.reference-removed": "«{0}» non è più una cartella di riferimento.",
+ "files.all-in-reference": "Tutte le copie scelte sono in una cartella di riferimento: nessuna viene spostata."
 }

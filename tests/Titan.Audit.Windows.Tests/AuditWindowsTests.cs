@@ -353,6 +353,11 @@ public sealed class AuditWindowsTests
             k.SetValue(name, @"C:\Windows\notepad.exe");
         }
 
+        using (var a0 = Registry.CurrentUser.CreateSubKey(approved))
+        {
+            a0.DeleteValue(name, false); // starts with no StartupApproved value, as a freshly installed program
+        }
+
         try
         {
             var provider = new WindowsStartupProvider();
@@ -368,7 +373,15 @@ public sealed class AuditWindowsTests
                 var plan = new OperationPlan("startup", "t", new OperationScope("startup", [@"C:\startup"]), [a], DateTimeOffset.UtcNow);
                 Assert.Equal(1, exec.Execute(plan, World.All(plan)).Succeeded);
                 using var k = Registry.CurrentUser.OpenSubKey(approved)!;
-                Assert.Equal(enable ? 2 : 3, ((byte[])k.GetValue(name)!)[0]);
+                if (enable)
+                {
+                    Assert.Null(k.GetValue(name)); // it had no StartupApproved value before: switching on puts back exactly that
+                }
+                else
+                {
+                    Assert.Equal(3, ((byte[])k.GetValue(name)!)[0]);
+                }
+
                 using var r = Registry.CurrentUser.OpenSubKey(run)!;
                 Assert.Equal(@"C:\Windows\notepad.exe", r.GetValue(name));
                 Assert.Equal(enable, provider.List().Single(i => i.Name == name).Enabled);
@@ -380,6 +393,8 @@ public sealed class AuditWindowsTests
             k.DeleteValue(name, false);
             using var a = Registry.CurrentUser.CreateSubKey(approved);
             a.DeleteValue(name, false);
+            using var before = Registry.CurrentUser.CreateSubKey(@"Software\VoltMachyne\Titan\StartupBefore\Run");
+            before.DeleteValue(name, false);
         }
     }
 

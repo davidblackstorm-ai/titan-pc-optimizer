@@ -189,7 +189,11 @@ public sealed class DuplicateFinder
     /// Plan sending the chosen copies to the Recycle Bin. Backend rule: in each group at least one file is
     /// kept, and every action names the kept copy, which must still exist at execution time.
     /// </summary>
-    public static OperationPlan CreatePlan(string root, IEnumerable<(DuplicateGroup Group, string Keep)> choices, DateTimeOffset now)
+    /// <summary>True when the path is inside one of the reference folders (whose files are never removed).</summary>
+    public static bool InReference(string path, IEnumerable<string>? referenceFolders) =>
+        referenceFolders is not null && referenceFolders.Any(r => path.StartsWith(r.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+
+    public static OperationPlan CreatePlan(string root, IEnumerable<(DuplicateGroup Group, string Keep)> choices, DateTimeOffset now, IReadOnlyCollection<string>? referenceFolders = null)
     {
         ArgumentNullException.ThrowIfNull(choices);
         var actions = new List<PlannedAction>();
@@ -201,7 +205,7 @@ public sealed class DuplicateFinder
                 throw new InvalidOperationException("The kept copy must belong to the group.");
             }
 
-            foreach (var f in g.Files.Where(f => !f.Path.Equals(keep, StringComparison.OrdinalIgnoreCase)))
+            foreach (var f in g.Files.Where(f => !f.Path.Equals(keep, StringComparison.OrdinalIgnoreCase) && !InReference(f.Path, referenceFolders)))
             {
                 actions.Add(new PlannedAction($"d{n++}", ActionKind.RecycleFile, f.Path, f.Identity, f.Size, RiskLevel.Medium, "duplicates", true, new Dictionary<string, string> { ["keepPath"] = keep, ["sha256"] = g.Sha256 }));
             }

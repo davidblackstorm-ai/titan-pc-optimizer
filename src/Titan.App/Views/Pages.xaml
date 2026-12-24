@@ -729,6 +729,18 @@
             <Button Content="{l:Tr files.keep-shortest}" Command="{Binding ApplyKeepRuleCommand}" CommandParameter="ShortestPath" AutomationProperties.Name="{l:Tr files.keep-shortest}" />
             <Button Content="{l:Tr files.keep-in-folder}" Command="{Binding KeepInFolderCommand}" AutomationProperties.Name="{l:Tr files.keep-in-folder}" />
           </WrapPanel>
+          <TextBlock Text="{l:Tr files.reference-folder}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Visibility="{Binding ReferenceFolders.Count, Converter={StaticResource Visible}}" />
+          <ItemsControl ItemsSource="{Binding ReferenceFolders}" Focusable="False" AutomationProperties.Name="{l:Tr files.reference-folders}" Margin="0,0,0,6">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <WrapPanel Margin="0,2">
+                  <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <Button Content="{l:Tr files.reference-remove}" AutomationProperties.Name="{l:Tr files.reference-remove}" Padding="8,3" MinHeight="26"
+                          Command="{Binding DataContext.RemoveReferenceFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                </WrapPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <ItemsControl ItemsSource="{Binding Groups}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>

@@ -343,3 +343,52 @@ public sealed class Night2MenuTests
         Assert.Empty(PageViewModel.PathsOf(proc with { Path = null }));
     }
 }
+
+public sealed class Night2ReferenceTests
+{
+    [Fact]
+    public Task Files_in_a_reference_folder_are_never_moved_even_when_their_group_is_chosen() => UiThread.RunAsync(async () =>
+    {
+        Loc.Instance.Language = "it";
+        var d = new ScriptedDialogService { Answer = true };
+        var s = DemoServices.Create(d, null, AppMode.Advanced);
+        var fs = (InMemoryFileSystem)s.FileSystem;
+        var dir = s.Locations.CurrentUserProfile + @"\Documents\DupR";
+        var content = Enumerable.Range(0, 4096).Select(i => (byte)(i % 249)).ToArray();
+        foreach (var n in new[] { @"Archivio\a.wav", @"Archivio\b.wav", @"Altro\c.wav", @"Altro\d.wav" })
+        {
+            fs.AddFile(dir + "\\" + n, content.Length);
+            fs.SetContent(dir + "\\" + n, content);
+        }
+
+        var files = (FilesViewModel)new ShellViewModel(s).Pages["files"];
+        files.Folder = dir;
+        files.MinSizeKb = 1;
+        await files.FindDuplicatesAsync();
+        var g = Assert.Single(files.Groups);
+        d.Folder = dir + @"\Archivio";
+        files.KeepInFolder();
+        Assert.Single(files.ReferenceFolders);
+        Assert.StartsWith(dir + @"\Archivio\", g.Keep!, StringComparison.OrdinalIgnoreCase);
+        g.IsSelected = true;
+        await files.QuarantineSelectedGroupsCommand.ExecuteAsync(null);
+        Assert.True(fs.Exists(dir + @"\Archivio\a.wav"));
+        Assert.True(fs.Exists(dir + @"\Archivio\b.wav")); // the second copy in the reference folder stays too
+        Assert.False(fs.Exists(dir + @"\Altro\c.wav"));
+        Assert.False(fs.Exists(dir + @"\Altro\d.wav"));
+
+        files.RemoveReferenceFolder(files.ReferenceFolders[0]);
+        Assert.Empty(files.ReferenceFolders);
+    });
+
+    [Fact]
+    public void The_plan_leaves_out_every_file_under_a_reference_folder()
+    {
+        var id = default(VoltMachyne.Titan.Core.Safeguard.FileIdentity);
+        var t = DateTime.UtcNow;
+        var g = new VoltMachyne.Titan.Core.Duplicates.DuplicateGroup("h", 10,
+            [new(@"C:\U\Ref\a", 10, t, id), new(@"C:\U\Ref\b", 10, t, id), new(@"C:\U\Refx\c", 10, t, id), new(@"C:\U\o\d", 10, t, id)], false);
+        var plan = VoltMachyne.Titan.Core.Duplicates.DuplicateFinder.CreatePlan(@"C:\U", [(g, @"C:\U\Ref\a")], DateTimeOffset.UtcNow, [@"C:\U\Ref"]);
+        Assert.Equal([@"C:\U\Refx\c", @"C:\U\o\d"], plan.Actions.Select(a => a.Target));
+    }
+}

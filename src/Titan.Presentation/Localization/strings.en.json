@@ -1190,5 +1190,11 @@
  "winget.code.downgrade": "A newer version is already installed",
  "winget.code.policy": "Blocked by this PC’s rules",
  "winget.code.not-supported": "Not supported on this PC",
- "winget.code.other": "Failed (code {0})"
+ "winget.code.other": "Failed (code {0})",
+ "files.reference-folders": "Reference folders",
+ "files.reference-folder": "Reference folders: their files are never moved, whatever you choose.",
+ "files.reference-remove": "Remove",
+ "files.reference-added": "“{0}” is now a reference folder: its files are never moved.",
+ "files.reference-removed": "“{0}” is no longer a reference folder.",
+ "files.all-in-reference": "All the chosen copies are in a reference folder: none is moved."
 }

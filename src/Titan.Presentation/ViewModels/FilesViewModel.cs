@@ -110,6 +110,18 @@ public sealed partial class FilesViewModel : PageViewModel
         Status = Loc.F("files.keep-rule-done", changed, _allGroups.Count);
     }
 
+    /// <summary>Reference folders: their files are kept in every group and are never removed, whatever is chosen.</summary>
+    public ObservableCollection<string> ReferenceFolders { get; } = [];
+
+    [RelayCommand]
+    public void RemoveReferenceFolder(string? folder)
+    {
+        if (folder is not null && ReferenceFolders.Remove(folder))
+        {
+            Status = Loc.F("files.reference-removed", folder);
+        }
+    }
+
     /// <summary>Asks for a reference folder and keeps, in every group, the copy inside it. Groups with none there stay as they were.</summary>
     [RelayCommand]
     public void KeepInFolder()
@@ -128,7 +140,12 @@ public sealed partial class FilesViewModel : PageViewModel
         }
 
         var changed = _allGroups.Count(g => SetKeep(g, KeepRules.Pick(g.Group, KeepRule.InFolder, c.CanonicalPath)));
-        Status = Loc.F("files.keep-rule-done", changed, _allGroups.Count);
+        if (!ReferenceFolders.Contains(c.CanonicalPath, StringComparer.OrdinalIgnoreCase))
+        {
+            ReferenceFolders.Add(c.CanonicalPath);
+        }
+
+        Status = Loc.F("files.keep-rule-done", changed, _allGroups.Count) + " " + Loc.F("files.reference-added", c.CanonicalPath);
     }
 
     private static bool SetKeep(DuplicateGroupRow g, string? keep)
@@ -416,7 +433,13 @@ public sealed partial class FilesViewModel : PageViewModel
         }
 
         // The kept copy is never in the list; the «always one copy» guard of the quarantine path checks the disk again.
-        var paths = chosen.SelectMany(g => g.Group.Files.Select(f => f.Path).Where(p => !p.Equals(g.Keep, StringComparison.OrdinalIgnoreCase))).ToList();
+        var paths = chosen.SelectMany(g => g.Group.Files.Select(f => f.Path).Where(p => !p.Equals(g.Keep, StringComparison.OrdinalIgnoreCase) && !DuplicateFinder.InReference(p, ReferenceFolders))).ToList();
+        if (paths.Count == 0)
+        {
+            Status = Loc.T("files.all-in-reference");
+            return Task.CompletedTask;
+        }
+
         return QuarantineItemAsync(paths);
     }
 
@@ -433,7 +456,13 @@ public sealed partial class FilesViewModel : PageViewModel
             return;
         }
 
-        var plan = DuplicateFinder.CreatePlan(root, chosen.Select(g => (g.Group, g.Keep)), S.Clock.Now);
+        var plan = DuplicateFinder.CreatePlan(root, chosen.Select(g => (g.Group, g.Keep)), S.Clock.Now, ReferenceFolders.ToList());
+        if (plan.Actions.Count == 0)
+        {
+            Status = Loc.T("files.all-in-reference");
+            return;
+        }
+
         var report = await ConfirmAndExecuteAsync(plan, "files.confirm-recycle");
         if (report is { Executed: true })
         {
@@ -445,7 +474,7 @@ public sealed partial class FilesViewModel : PageViewModel
             {
                 // Every copy that went is taken out, also from a group only partly done: the list (and the «always keep one
                 // copy» guard) never counts a copy that is no longer on the disk.
-                var allGone = g.Group.Files.Where(f => !f.Path.Equals(g.Keep, StringComparison.OrdinalIgnoreCase)).All(f => targetsDone.Contains(f.Path));
+                var allGone = g.Group.Files.Where(f => !f.Path.Equals(g.Keep, StringComparison.OrdinalIgnoreCase) && !DuplicateFinder.InReference(f.Path, ReferenceFolders)).All(f => targetsDone.Contains(f.Path));
                 if (!g.Without(targetsDone) || allGone)
                 {
                     Groups.Remove(g);
