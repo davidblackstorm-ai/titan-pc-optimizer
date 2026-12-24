@@ -1,15 +1,12 @@
 {
- "updated": "2026-12-23T23:39:16Z",
- "status": "run",
- "statusText": "PRONTO PER L'APPROVAZIONE. Installer candidato 1.1.0 verificato (prova Windows completa 51462466264 e verifica dell'installer 51462487321, entrambe verdi). SHA-256: C75E5F8B0401BE5C54415D47148B00E7FA0C0C7FF5B132ABA214D5234F1E9707. Non firmato. Solo come file della prova (candidate-setup), nessuna release: si pubblica solo dopo l'approvazione delle foto.",
+ "updated": "2026-12-24T00:44:28Z",
+ "status": "block",
+ "statusText": "PRONTO PER L'APPROVAZIONE — versione 1.1.0. Installer PC_OPTIMIZER_PRO_TITAN_SETUP.exe costruito e verificato dal run audit 51473251125, SHA-256 FDB0C368B8732906C6406DA643F9BD3321694A1587EDDFE999825E32A19A5170 (non firmato). Prova Windows completa x64 + ARM64: run 51473188126 verde. Foto di tutte le pagine: run 51473254270 verde, 62 foto in docs/screens. Il committente ha scritto «Ok pubblica», ma la pubblicazione è BLOCCATA: GitHub non permette di creare release né a questa sessione né al lavoro automatico (errore 403). Nessun tag e nessuna bozza creati. L'installer resta come artifact dell'audit.",
  "branch": "claude/compassionate-thompson-psimjh",
  "now": [
-  "Revisione chiusa dopo 69 giri (limite deciso dall'utente): gravi in totale 20, medi 230, tutti corretti con un test",
-  "Detto con onestà: con la regola concordata il giro 68 era pulito, il giro 69 no (un difetto medio: la finestra poteva bloccarsi qualche secondo dopo una rinomina multipla su disco di rete o USB; corretto). Quindi due giri puliti di fila non ci sono stati; ci si ferma per il limite deciso",
-  "Foto di tutte le pagine, tema chiaro e scuro, in docs/screens (elenco in docs/screens/README.md, 62 foto, run 51465330548), rifatte da zero con dati dimostrativi; controllo di leggibilità senza difetti, ora anche dentro le celle delle tabelle",
-  "Corretti i difetti visti nelle foto: stato dei plugin tagliato, filtri «Tutti», «1 cartella», riepilogo doppio, cartella aggiuntiva ripetuta, migliaia all'italiana, stato dei servizi di Windows in inglese",
-  "Parti della specifica 1.1.0 non tutte complete: le percentuali qui sotto restano quelle verificate",
-  "Nessuna release e mai il PC dell'utente"
+  "Funzioni 1.1.0 completate stanotte, ognuna con i suoi test: spazio disco per tipo e 100 file più grandi; doppioni con avanzamento, quarantena e cartelle di riferimento; motivo in quarantena; esclusioni in Impostazioni; menu della riga su tutti gli elenchi; programmi con data e cartella; avvio con attività pianificate e ripristino esatto; aggiornamenti WinGet scelti uno per uno (sperimentale).",
+  "Fuori dalla 1.1.0, con il motivo scritto nel programma (Impostazioni › Informazioni) e in STATUS.md: punto di ripristino, Modifica/Ripara, impatto all'avvio, chiusura forzata, Smart App Control/BitLocker/aggiornamenti in sospeso, cache dei browser, filtri rapidi, notifiche in Studio Mode.",
+  "Per pubblicare serve un permesso di GitHub che questa sessione non ha: in attesa di decisione."
  ],
  "jobs": [
   [
@@ -100,8 +97,8 @@
    "Installer e consegna",
    "Installer candidato 1.1.0 verificato (installa, avvia, disinstalla conservando la quarantena, nessun avvio automatico). In attesa dell'approvazione delle foto prima della pubblicazione",
    15,
-   90,
-   "wait"
+   95,
+   "block"
   ]
  ],
  "ciMinutes": {
@@ -112,8 +109,8 @@
   [
    "01",
    "Azioni su ogni elemento e menu contestuale",
-   70,
-   "run"
+   90,
+   "done"
   ],
   [
    "02",
@@ -124,44 +121,44 @@
   [
    "03",
    "Ordinamento, filtro e chip",
-   70,
+   75,
    "run"
   ],
   [
    "04",
    "Servizio esclusioni unico",
-   95,
-   "run"
+   100,
+   "done"
   ],
   [
    "05",
    "Lista protetta unica",
-   85,
-   "run"
+   100,
+   "done"
   ],
   [
    "06",
    "Cronologia con Annulla",
    95,
-   "run"
+   "done"
   ],
   [
    "07",
    "Motivo accanto ai pulsanti disattivati",
-   85,
-   "run"
+   90,
+   "done"
   ],
   [
    "08",
    "Token di tema e controllo contrasto",
    97,
-   "run"
+   "done"
   ],
   [
    "09",
    "Animazioni adattive",
    95,
-   "run"
+   "done"
   ],
   [
    "10",
@@ -178,44 +175,44 @@
   [
    "12",
    "Mappa del disco (treemap)",
-   70,
-   "run"
+   85,
+   "done"
   ],
   [
    "13",
    "Duplicati a 3 fasi",
-   70,
-   "run"
+   95,
+   "done"
   ],
   [
    "14",
    "Avvio: firma, impatto, attività",
-   55,
-   "run"
+   85,
+   "done"
   ],
   [
    "15",
    "Gestione VST: parcheggio e ripristino",
    90,
-   "run"
+   "done"
   ],
   [
    "16",
    "Disinstallazione con punto di ripristino",
-   60,
+   70,
    "run"
   ],
   [
    "17",
    "Gestione quarantena",
-   80,
-   "run"
+   90,
+   "done"
   ],
   [
    "18",
    "WinGet multiplo",
-   55,
-   "run"
+   90,
+   "done"
   ],
   [
    "19",
@@ -232,7 +229,7 @@
   [
    "21",
    "Rinomina con annulla, file bloccati",
-   60,
+   70,
    "run"
   ],
   [
@@ -257,7 +254,78 @@
    "25",
    "Autolimitazione delle risorse",
    90,
-   "run"
+   "done"
   ]
+ ],
+ "ciRuns": {
+  "windowsX64Arm64": 51473188126,
+  "auditInstaller": 51473251125,
+  "screens": 51473254270,
+  "releaseTentata": 51475597633
+ },
+ "sha256": "FDB0C368B8732906C6406DA643F9BD3321694A1587EDDFE999825E32A19A5170",
+ "screens": [
+  "01-home_dark.png",
+  "01-home_dark_125.png",
+  "01-home_dark_1280x720.png",
+  "01-home_dark_150.png",
+  "01-home_light.png",
+  "01-home_light_125.png",
+  "01-home_light_1280x720.png",
+  "01-home_light_150.png",
+  "02-analisi_dark.png",
+  "02-analisi_light.png",
+  "03-risultati_dark.png",
+  "03-risultati_dark_125.png",
+  "03-risultati_dark_1280x720.png",
+  "03-risultati_dark_150.png",
+  "03-risultati_light.png",
+  "03-risultati_light_125.png",
+  "03-risultati_light_1280x720.png",
+  "03-risultati_light_150.png",
+  "04-spazio-disco_dark.png",
+  "04-spazio-disco_light.png",
+  "05-gestione-vst_dark.png",
+  "05-gestione-vst_light.png",
+  "06-impostazioni-menu_dark.png",
+  "06-impostazioni-menu_light.png",
+  "07-menu-riga_dark.png",
+  "07-menu-riga_light.png",
+  "08-conferma_dark.png",
+  "08-conferma_light.png",
+  "09-notifiche_dark.png",
+  "09-notifiche_light.png",
+  "10-prestazioni_dark.png",
+  "10-prestazioni_light.png",
+  "11-cronologia_dark.png",
+  "11-cronologia_light.png",
+  "20-pagina-overview_dark.png",
+  "20-pagina-overview_light.png",
+  "21-pagina-cleaning_dark.png",
+  "21-pagina-cleaning_light.png",
+  "22-pagina-performance_dark.png",
+  "22-pagina-performance_light.png",
+  "23-menu-performance_dark.png",
+  "23-menu-performance_light.png",
+  "24-pagina-files_dark.png",
+  "24-pagina-files_light.png",
+  "25-pagina-diagnostics_dark.png",
+  "25-pagina-diagnostics_light.png",
+  "26-pagina-security_dark.png",
+  "26-pagina-security_light.png",
+  "27-pagina-backup_dark.png",
+  "27-pagina-backup_light.png",
+  "28-pagina-utilities_dark.png",
+  "28-pagina-utilities_light.png",
+  "29-pagina-studio_dark.png",
+  "29-pagina-studio_light.png",
+  "30-pagina-plugins_dark.png",
+  "30-pagina-plugins_light.png",
+  "31-menu-plugins_dark.png",
+  "31-menu-plugins_light.png",
+  "32-pagina-history_dark.png",
+  "32-pagina-history_light.png",
+  "33-pagina-settings_dark.png",
+  "33-pagina-settings_light.png"
  ]
 }
