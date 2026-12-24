@@ -51,12 +51,10 @@ jobs:
           want=$(echo '${{ inputs.sha256 }}' | tr a-f A-F)
           echo "got $got want $want"
           test "$got" = "$want"
-      - name: Create the release
+      - name: Attach the files to the draft release (title, notes and publishing are left to the owner)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          { cat docs/RELEASE-NOTES-1.1.0.md; echo; echo "SHA-256: \`${{ inputs.sha256 }}\`"; echo;
-            echo "Installer costruito e verificato dal run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ inputs.audit_run }}"; } > notes.md
-          gh release create "${{ inputs.tag }}" dist/PC_OPTIMIZER_PRO_TITAN_SETUP.exe dist/PC_OPTIMIZER_PRO_TITAN_SETUP.exe.sha256 \
-            --repo "${{ github.repository }}" --target "${{ steps.run.outputs.sha }}" --title "PC OPTIMIZER PRO — TITAN EDITION ${{ inputs.tag }}" --notes-file notes.md
+          gh release upload "${{ inputs.tag }}" dist/PC_OPTIMIZER_PRO_TITAN_SETUP.exe dist/PC_OPTIMIZER_PRO_TITAN_SETUP.exe.sha256 \
+            --repo "${{ github.repository }}" --clobber
