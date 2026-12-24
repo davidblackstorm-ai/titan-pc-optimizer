@@ -50,6 +50,29 @@ public class ProviderTests
 
             Assert.True(p.SetEnabled(tool.Id, true).Success);
             Assert.True(p.List().Single(i => i.Name == "MyTool").Enabled);
+            using (var approved = root.OpenSubKey(WindowsStartupProvider.ApprovedRun))
+            {
+                Assert.Null(approved?.GetValue("MyTool")); // it had no value before: none now, exactly as it was
+            }
+
+            // An entry that already had Windows' own bytes gets those very bytes back.
+            byte[] own = [0x06, 0, 0, 0, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x01];
+            using (var approved = root.CreateSubKey(WindowsStartupProvider.ApprovedRun))
+            {
+                approved.SetValue("MyTool", own, RegistryValueKind.Binary);
+            }
+
+            Assert.True(p.SetEnabled(tool.Id, false).Success);
+            Assert.True(p.SetEnabled(tool.Id, true).Success);
+            using (var approved = root.OpenSubKey(WindowsStartupProvider.ApprovedRun))
+            {
+                Assert.Equal(own, (byte[])approved!.GetValue("MyTool")!);
+            }
+
+            using (var kept = root.OpenSubKey(WindowsStartupProvider.BeforeKey + "\\Run"))
+            {
+                Assert.Null(kept?.GetValue("MyTool")); // nothing left behind
+            }
         }
         finally
         {

@@ -19,6 +19,10 @@ public sealed class WindowsStartupProvider : IStartupProvider
     internal const string ApprovedRun32 = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32";
     internal const string ApprovedFolder = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
 
+    /// <summary>TITAN's own key: the StartupApproved bytes an entry had before TITAN switched it off, to put back exactly.</summary>
+    internal const string BeforeKey = @"Software\VoltMachyne\Titan\StartupBefore";
+    private const string WasAbsent = "absent";
+
     private static readonly string[] CriticalMarkers =
     [
         "SecurityHealth", "Windows Defender", "MsMpEng", "WindowsDefender", "Antivirus", "Malwarebytes", "Avast", "AVG", "Kaspersky", "ESET", "Bitdefender",
@@ -85,14 +89,43 @@ public sealed class WindowsStartupProvider : IStartupProvider
 
         var keyPath = item.Kind == "folder" ? ApprovedFolder : ApprovedRun;
         using var k = _hkcu.CreateSubKey(keyPath, writable: true);
-        var value = new byte[12];
-        value[0] = enabled ? (byte)0x02 : (byte)0x03;
+        using var before = _hkcu.CreateSubKey(BeforeKey + "\\" + (item.Kind == "folder" ? "StartupFolder" : "Run"), writable: true);
         if (!enabled)
         {
-            BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(value, 4);
+            // What the entry had before (often nothing at all) is kept, so switching it on again puts back exactly that.
+            if (before.GetValue(item.Name) is null)
+            {
+                if (k.GetValue(item.Name) is byte[] old)
+                {
+                    before.SetValue(item.Name, old, RegistryValueKind.Binary);
+                }
+                else
+                {
+                    before.SetValue(item.Name, WasAbsent, RegistryValueKind.String);
+                }
+            }
+
+            var off = new byte[12];
+            off[0] = 0x03; // the value Task Manager writes for «Disattivato», with the time it was switched off
+            BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(off, 4);
+            k.SetValue(item.Name, off, RegistryValueKind.Binary);
+            return FsResult.Ok;
         }
 
-        k.SetValue(item.Name, value, RegistryValueKind.Binary);
+        switch (before.GetValue(item.Name))
+        {
+            case byte[] old when old.Length > 0 && (old[0] & 0x01) == 0:
+                k.SetValue(item.Name, old, RegistryValueKind.Binary);
+                break;
+            case WasAbsent:
+                k.DeleteValue(item.Name, throwOnMissingValue: false);
+                break;
+            default:
+                k.SetValue(item.Name, new byte[12] { 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary); // as Task Manager
+                break;
+        }
+
+        before.DeleteValue(item.Name, throwOnMissingValue: false);
         return FsResult.Ok;
     }
 
