@@ -270,3 +270,33 @@ Verifiche CI: ultime run verdi 51373302947 (Windows) e 51373302879 (Linux), giro
 ### Regola di chiusura della revisione (dalla chat principale)
 
 La revisione finisce quando **due giri consecutivi e indipendenti** non trovano difetti gravi o medi che riguardino dati, blocchi o stabilità. I difetti solo di testo o di aspetto vengono corretti, ma non fanno ripartire il conteggio.
+
+## Funzioni della 1.1.0 completate nella notte del 24/12/2026
+
+Ogni voce ha i suoi test. «Prova Windows» indica che la prova passa anche sul runner Windows Server, che **non è** Windows 10/11 client.
+
+| Funzione | Stato | Prova |
+|---|---|---|
+| Spazio disco: «Per tipo», i 100 file più grandi, avanzamento dal vivo | implementato e testato | Night1FilesTests |
+| Doppioni: avanzamento, «Sposta le copie scelte in quarantena», cartelle di riferimento mai toccate | implementato e testato | Night1FilesTests, Night2ReferenceTests |
+| Quarantena: colonna «Perché» | implementato e testato | Night1QuarantineTests |
+| Filtro con ritardo di 150 ms, ordinamento numerico delle dimensioni | implementato e testato | NavigationUiTests (prova Windows) |
+| Esclusioni modificabili in Impostazioni | implementato e testato | Night1ExclusionTests |
+| Menu della riga: copia percorso e nome, Proprietà; anche su programmi, processi e cartelle | implementato e testato | Night1MenuTests, Night2MenuTests |
+| Programmi: data di installazione, «Apri cartella» | implementato e testato | Night1ProgramsTests |
+| Avvio: attività pianificate all'accesso (solo il loro interruttore «Attivata», mai cancellate), colonna «Dove» | implementato e testato | ProviderTests (prova Windows con un'attività vera), Night2StartupTests |
+| Avvio: riattivare rimette esattamente i byte di prima (o nessun valore) | implementato e testato | ProviderTests, AuditWindowsTests (prova Windows) |
+| Aggiornamenti WinGet: scelta multipla, tutti/nessuno/inverti con contatore, uno alla volta con «Ferma», esiti in italiano, «Non mostrare più» | implementato e testato con un WinGet finto; **sperimentale**, perché un aggiornamento vero non si può provare sul runner | Night2WingetTests |
+
+### Fuori dalla 1.1.0 (spiegato anche nel programma, in Impostazioni › Informazioni)
+
+| Funzione | Perché |
+|---|---|
+| Punto di ripristino prima di disinstallare | servono i permessi di amministratore; non verificabile in modo affidabile sul runner |
+| «Modifica» e «Ripara» dei programmi | non ancora verificati su abbastanza programmi |
+| Impatto all'avvio | Windows non lo espone ad altri programmi; niente valori inventati |
+| Chiudere a forza chi blocca un file | rischio di perdere lavoro non salvato: lo chiude l'utente |
+| Smart App Control, BitLocker, aggiornamenti in sospeso | lettura solo da amministratore o non verificabile |
+| Cache dei browser | regola di sicurezza: dati dei browser mai toccati |
+| Filtri rapidi (chip) e colonne salvate | rimandati |
+| Notifiche in Studio Mode | rimandato |
