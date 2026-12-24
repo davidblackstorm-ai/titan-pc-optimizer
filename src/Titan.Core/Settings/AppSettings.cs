@@ -100,6 +100,9 @@ public sealed record AppSettings
     /// <summary>Plugin files or bundles the user protected by path.</summary>
     public IReadOnlyList<string> ProtectedPluginPaths { get; init; } = [];
 
+    /// <summary>WinGet packages the user chose not to see among the updates («Non mostrare più»).</summary>
+    public IReadOnlyList<string> WingetIgnored { get; init; } = [];
+
     /// <summary>Extra folder the user added to the plugin search.</summary>
     public string? PluginFolder { get; init; }
 

@@ -190,4 +190,55 @@ public interface IWingetClient
 {
     /// <summary>Null when winget is not installed.</summary>
     Task<IReadOnlyList<WingetPackage>?> ListUpgradesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Updates one package with WinGet and waits for it to end (the installer shows its own window, «--interactive»).
+    /// Returns WinGet's exit code; null when this client cannot run updates (then nothing was started).
+    /// </summary>
+    Task<int?> UpgradeAsync(string packageId, CancellationToken cancellationToken) => Task.FromResult<int?>(null);
+}
+
+/// <summary>WinGet's exit codes (from its documentation, returnCodes.md), as a text key each: what happened, in words.</summary>
+public static class WingetCodes
+{
+    private static readonly Dictionary<uint, string> Keys = new()
+    {
+        [0x8A15002B] = "not-applicable",
+        [0x8A150014] = "not-found",
+        [0x8A150016] = "many-found",
+        [0x8A150011] = "hash-mismatch",
+        [0x8A150019] = "needs-admin",
+        [0x8A150008] = "download-failed",
+        [0x8A150041] = "agreements",
+        [0x8A150046] = "agreements",
+        [0x8A150010] = "no-installer",
+        [0x8A150050] = "version-unknown",
+        [0x8A150101] = "in-use",
+        [0x8A150102] = "busy",
+        [0x8A150103] = "in-use",
+        [0x8A150104] = "dependency",
+        [0x8A150105] = "disk-full",
+        [0x8A150106] = "memory",
+        [0x8A150107] = "network",
+        [0x8A150108] = "installer-error",
+        [0x8A150109] = "restart-to-finish",
+        [0x8A15010A] = "restart-first",
+        [0x8A15010B] = "restarting",
+        [0x8A15010C] = "cancelled",
+        [0x8A15010D] = "already",
+        [0x8A15010E] = "downgrade",
+        [0x8A15010F] = "policy",
+        [0x8A150110] = "dependency",
+        [0x8A150111] = "in-use",
+        [0x8A150112] = "installer-error",
+        [0x8A150113] = "not-supported",
+        [0x8A150114] = "not-supported",
+        [0x8A150115] = "installer-error",
+    };
+
+    /// <summary>«ok» for 0, the matching key for a known code, «other» for any other one (shown with its number).</summary>
+    public static string KeyOf(int exitCode) => exitCode == 0 ? "ok" : Keys.TryGetValue(unchecked((uint)exitCode), out var k) ? k : "other";
+
+    /// <summary>True when the package is up to date afterwards (done, or done after a restart).</summary>
+    public static bool Succeeded(int exitCode) => KeyOf(exitCode) is "ok" or "restart-to-finish" or "restarting";
 }

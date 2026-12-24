@@ -18,6 +18,39 @@ public sealed record PrivacyRow(PrivacySetting Setting)
     public string StateText => Setting.Enabled is null ? Loc.T("state.unknown") : Loc.T(Setting.Enabled.Value ? "state.enabled" : "state.disabled");
 }
 
+/// <summary>One update in the list: the package, whether the user chose it, and how its update ended.</summary>
+public sealed partial class UpgradeRow : ObservableObject
+{
+    public UpgradeRow(WingetPackage package) => Package = package;
+
+    public WingetPackage Package { get; }
+
+    public string Name => Package.Name;
+
+    public string Id => Package.Id;
+
+    public string Version => Package.Version;
+
+    public string Available => Package.Available;
+
+    /// <summary>Audio chain: never updated by TITAN (the maker's own updater does it), so it can't be chosen.</summary>
+    public bool CanChoose => !WingetSafety.IsAudioCritical(Package);
+
+    [ObservableProperty]
+    private bool _isChosen;
+
+    [ObservableProperty]
+    private string _result = string.Empty;
+
+    partial void OnIsChosenChanged(bool value)
+    {
+        if (value && !CanChoose)
+        {
+            IsChosen = false;
+        }
+    }
+}
+
 public sealed partial class UtilitiesViewModel : PageViewModel
 {
     public UtilitiesViewModel(TitanServices services)
@@ -91,7 +124,173 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         PerformanceViewModel.Fill(Programs, _allPrograms.Where(p => string.IsNullOrWhiteSpace(ProgramFilter) || p.Name.Contains(ProgramFilter, StringComparison.CurrentCultureIgnoreCase) || (p.Publisher?.Contains(ProgramFilter, StringComparison.CurrentCultureIgnoreCase) ?? false)));
 
     // ---- Updates (WinGet) -------------------------------------------------
-    public ObservableCollection<WingetPackage> Upgrades { get; } = [];
+    public ObservableCollection<UpgradeRow> Upgrades { get; } = [];
+
+    private bool _stopUpgrades;
+
+    /// <summary>«3 scelti» under the list (with the buttons to choose all, none, or the other ones).</summary>
+    public string ChosenText => Loc.F("winget.chosen-count", Upgrades.Count(u => u.IsChosen));
+
+    [RelayCommand]
+    public void ChooseAllUpgrades() => SetChosen(_ => true);
+
+    [RelayCommand]
+    public void ChooseNoUpgrades() => SetChosen(_ => false);
+
+    [RelayCommand]
+    public void InvertChosenUpgrades() => SetChosen(u => !u.IsChosen);
+
+    private void SetChosen(Func<UpgradeRow, bool> want)
+    {
+        foreach (var u in Upgrades)
+        {
+            u.IsChosen = u.CanChoose && want(u);
+        }
+
+        OnPropertyChanged(nameof(ChosenText));
+    }
+
+    /// <summary>«Non mostrare più»: the package leaves the list and stays out of it until «Mostra di nuovo i nascosti».</summary>
+    [RelayCommand]
+    public void IgnoreUpgrade(UpgradeRow? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        var list = Settings.WingetIgnored.Append(row.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        S.Settings.Save(Settings with { WingetIgnored = list });
+        S.Audit.Write("updates", "winget.ignore", "ok", target: row.Id);
+        Upgrades.Remove(row);
+        OnPropertyChanged(nameof(ChosenText));
+        OnPropertyChanged(nameof(HasIgnored));
+        UpdatesStatus = Loc.F("winget.ignored", row.Name);
+    }
+
+    public bool HasIgnored => Settings.WingetIgnored.Count > 0;
+
+    [RelayCommand]
+    public async Task ShowIgnoredAgainAsync()
+    {
+        S.Settings.Save(Settings with { WingetIgnored = [] });
+        S.Audit.Write("updates", "winget.ignore-reset", "ok");
+        OnPropertyChanged(nameof(HasIgnored));
+        await LoadUpgradesAsync();
+    }
+
+    /// <summary>
+    /// Updates the chosen packages one after the other with WinGet: one confirmation listing them all, then each installer
+    /// opens its own window («--interactive»). «Ferma» stops before the next package, never in the middle of an installer.
+    /// </summary>
+    [RelayCommand]
+    public async Task UpgradeChosenAsync()
+    {
+        var chosen = Upgrades.Where(u => u.IsChosen && u.CanChoose).ToList();
+        if (chosen.Count == 0)
+        {
+            UpdatesStatus = Loc.T("winget.none-chosen");
+            return;
+        }
+
+        if (!CanModify)
+        {
+            UpdatesStatus = ReadOnlyReason;
+            return;
+        }
+
+        if (RefuseExperimental("winget.upgrade", s => UpdatesStatus = s))
+        {
+            return;
+        }
+
+        if (chosen.Any(u => OfficialTools.WingetUpgrade(u.Id) is null))
+        {
+            UpdatesStatus = Loc.T("utilities.winget-bad-id");
+            return;
+        }
+
+        var lines = string.Join(Environment.NewLine, chosen.Select(u => "• " + Loc.F("winget.line", u.Name, u.Version, u.Available)));
+        if (!S.Dialogs.ConfirmOperation(Loc.F("winget.many-title", chosen.Count), Loc.F("winget.many-text", lines), RiskLevel.Low, Loc.T("utilities.upgrade-start")))
+        {
+            UpdatesStatus = Loc.T("op.cancelled");
+            return;
+        }
+
+        if (!TryStartBusy())
+        {
+            UpdatesStatus = Status;
+            return;
+        }
+
+        _stopUpgrades = false;
+        int done = 0, failed = 0;
+        try
+        {
+            for (var i = 0; i < chosen.Count; i++)
+            {
+                var u = chosen[i];
+                if (_stopUpgrades)
+                {
+                    UpdatesStatus = Loc.F("winget.stopped", done, chosen.Count);
+                    S.Audit.Write("updates", "winget.stopped", "user", target: u.Id);
+                    return;
+                }
+
+                if (BlockedNow("updates", u.Id, s => UpdatesStatus = s))
+                {
+                    return;
+                }
+
+                if ((await OffUiAsync("updates.daws", () => S.RunningDaws())).Value is { Count: > 0 } daws)
+                {
+                    // A DAW opened meanwhile: nothing more is updated while music is being made.
+                    UpdatesStatus = Loc.F("winget.daw-opened", string.Join(", ", daws));
+                    S.Audit.Write("updates", "winget.refused", "daw-running", target: u.Id);
+                    return;
+                }
+
+                UpdatesStatus = Loc.F("winget.progress", i + 1, chosen.Count, u.Name);
+                u.Result = Loc.T("winget.result-running");
+                var code = await S.Winget.UpgradeAsync(u.Id, CancellationToken.None);
+                if (code is null)
+                {
+                    u.Result = Loc.T("op.tool-not-started");
+                    UpdatesStatus = Loc.T("op.tool-not-started");
+                    S.Audit.Write("updates", "winget.upgrade", "not-started", target: u.Id);
+                    return;
+                }
+
+                var key = WingetCodes.KeyOf(code.Value);
+                u.Result = key == "other" ? Loc.F("winget.code.other", "0x" + code.Value.ToString("X8", System.Globalization.CultureInfo.InvariantCulture)) : Loc.T("winget.code." + key);
+                S.Audit.Write("updates", "winget.upgrade", key, target: u.Id);
+                if (WingetCodes.Succeeded(code.Value))
+                {
+                    done++;
+                    u.IsChosen = false;
+                }
+                else
+                {
+                    failed++;
+                }
+            }
+
+            UpdatesStatus = Loc.F("winget.finished", done, failed);
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(ChosenText));
+        }
+    }
+
+    /// <summary>Stops after the package being updated now (an installer is never interrupted).</summary>
+    [RelayCommand]
+    public void StopUpgrades()
+    {
+        _stopUpgrades = true;
+        UpdatesStatus = Loc.T("winget.stopping");
+    }
 
     [ObservableProperty]
     private string _updatesStatus = string.Empty;
@@ -121,9 +320,25 @@ public sealed partial class UtilitiesViewModel : PageViewModel
                 return;
             }
 
-            PerformanceViewModel.Fill(Upgrades, r.Value);
-            var held = r.Value.Count(WingetSafety.IsAudioCritical);
-            UpdatesStatus = Loc.F("utilities.winget-count", r.Value.Count) + (held > 0 ? " " + Loc.F("winget.held-count", held) : string.Empty);
+            var ignored = new HashSet<string>(Settings.WingetIgnored, StringComparer.OrdinalIgnoreCase);
+            var shown = r.Value.Where(p => !ignored.Contains(p.Id)).ToList();
+            foreach (var old in Upgrades)
+            {
+                old.PropertyChanged -= OnRowChanged;
+            }
+
+            PerformanceViewModel.Fill(Upgrades, shown.Select(p => new UpgradeRow(p)));
+            foreach (var row in Upgrades)
+            {
+                row.PropertyChanged += OnRowChanged;
+            }
+
+            OnPropertyChanged(nameof(ChosenText));
+            OnPropertyChanged(nameof(HasIgnored));
+            var held = shown.Count(WingetSafety.IsAudioCritical);
+            var hidden = r.Value.Count - shown.Count;
+            UpdatesStatus = Loc.F("utilities.winget-count", shown.Count) + (held > 0 ? " " + Loc.F("winget.held-count", held) : string.Empty)
+                + (hidden > 0 ? " " + Loc.F("winget.hidden-count", hidden) : string.Empty);
         }
         finally
         {
@@ -131,9 +346,18 @@ public sealed partial class UtilitiesViewModel : PageViewModel
         }
     }
 
-    [RelayCommand]
-    public async Task Upgrade(WingetPackage? p)
+    private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(UpgradeRow.IsChosen))
+        {
+            OnPropertyChanged(nameof(ChosenText));
+        }
+    }
+
+    [RelayCommand]
+    public async Task Upgrade(object? item)
+    {
+        var p = item as WingetPackage ?? (item as UpgradeRow)?.Package;
         if (p is null)
         {
             return;

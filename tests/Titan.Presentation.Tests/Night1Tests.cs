@@ -211,3 +211,121 @@ public sealed class Night2StartupTests
         Assert.True(s.Startup.List().Single(i => i.Kind == "task").Enabled);
     });
 }
+
+public sealed class Night2WingetTests
+{
+    private sealed class FakeWinget : VoltMachyne.Titan.Core.Updates.IWingetClient
+    {
+        public List<string> Upgraded { get; } = [];
+
+        public Dictionary<string, int> Codes { get; } = [];
+
+        public Action<string>? During { get; set; }
+
+        public Task<IReadOnlyList<VoltMachyne.Titan.Core.Updates.WingetPackage>?> ListUpgradesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<VoltMachyne.Titan.Core.Updates.WingetPackage>?>(
+            [
+                new("Demo Browser", "Demo.Browser", "120.0", "121.0", "winget"),
+                new("Demo Archiver", "Demo.Archiver", "23.01", "24.08", "winget"),
+                new("Demo Editor", "Demo.Editor", "1.0", "1.1", "winget"),
+                new("ARC System 4", "IKMultimedia.ARC4", "4.1", "4.2", "winget"),
+            ]);
+
+        public Task<int?> UpgradeAsync(string packageId, CancellationToken cancellationToken)
+        {
+            Upgraded.Add(packageId);
+            During?.Invoke(packageId);
+            return Task.FromResult<int?>(Codes.TryGetValue(packageId, out var c) ? c : 0);
+        }
+    }
+
+    private static (UtilitiesViewModel U, FakeWinget W, ScriptedDialogService D, List<string> Daws, TitanServices S) Make()
+    {
+        Loc.Instance.Language = "it";
+        var w = new FakeWinget();
+        var d = new ScriptedDialogService { Answer = true };
+        var daws = new List<string>();
+        var s = DemoServices.Create(d, null, AppMode.Advanced) with { Winget = w, RunningDaws = () => daws };
+        s.Settings.Save(s.Settings.Current with { ExperimentalFeatures = true });
+        return (new UtilitiesViewModel(s), w, d, daws, s);
+    }
+
+    [Fact]
+    public Task Chosen_updates_run_one_after_the_other_with_their_result_in_italian() => UiThread.RunAsync(async () =>
+    {
+        var (u, w, d, _, _) = Make();
+        await u.LoadUpgradesAsync();
+        Assert.Equal(4, u.Upgrades.Count);
+        u.ChooseAllUpgrades();
+        Assert.Equal(Loc.F("winget.chosen-count", 3), u.ChosenText); // the audio chain can't be chosen
+        Assert.False(u.Upgrades.Single(r => r.Id == "IKMultimedia.ARC4").IsChosen);
+        u.InvertChosenUpgrades();
+        Assert.Equal(Loc.F("winget.chosen-count", 0), u.ChosenText);
+        u.ChooseAllUpgrades();
+
+        w.Codes["Demo.Archiver"] = unchecked((int)0x8A150101);
+        w.Codes["Demo.Editor"] = unchecked((int)0x8A150109);
+        await u.UpgradeChosenAsync();
+        Assert.Single(d.Log); // one confirmation for the whole series
+        Assert.Equal(["Demo.Browser", "Demo.Archiver", "Demo.Editor"], w.Upgraded);
+        Assert.Equal(Loc.T("winget.code.ok"), u.Upgrades.Single(r => r.Id == "Demo.Browser").Result);
+        Assert.Equal(Loc.T("winget.code.in-use"), u.Upgrades.Single(r => r.Id == "Demo.Archiver").Result);
+        Assert.Equal(Loc.T("winget.code.restart-to-finish"), u.Upgrades.Single(r => r.Id == "Demo.Editor").Result);
+        Assert.Equal(Loc.F("winget.finished", 2, 1), u.UpdatesStatus);
+        Assert.True(u.Upgrades.Single(r => r.Id == "Demo.Archiver").IsChosen); // the failed one stays chosen, to try again
+        Assert.DoesNotContain("IKMultimedia.ARC4", w.Upgraded);
+    });
+
+    [Fact]
+    public Task Stop_waits_for_the_current_one_and_a_daw_opening_stops_the_series() => UiThread.RunAsync(async () =>
+    {
+        var (u, w, _, daws, _) = Make();
+        await u.LoadUpgradesAsync();
+        u.ChooseAllUpgrades();
+        w.During = id => { if (id == "Demo.Browser") { u.StopUpgrades(); } };
+        await u.UpgradeChosenAsync();
+        Assert.Equal(["Demo.Browser"], w.Upgraded);
+        Assert.Equal(Loc.F("winget.stopped", 1, 3), u.UpdatesStatus);
+
+        w.Upgraded.Clear();
+        w.During = id => daws.Add("Ableton Live");
+        u.ChooseAllUpgrades();
+        await u.UpgradeChosenAsync();
+        Assert.Single(w.Upgraded);
+        Assert.Equal(Loc.F("winget.daw-opened", "Ableton Live"), u.UpdatesStatus);
+    });
+
+    [Fact]
+    public Task Nothing_starts_with_experimental_off_and_ignored_packages_stay_hidden_until_shown_again() => UiThread.RunAsync(async () =>
+    {
+        var (u, w, d, _, s) = Make();
+        await u.LoadUpgradesAsync();
+        u.IgnoreUpgrade(u.Upgrades.Single(r => r.Id == "Demo.Editor"));
+        await u.LoadUpgradesAsync();
+        Assert.DoesNotContain(u.Upgrades, r => r.Id == "Demo.Editor");
+        Assert.Contains(Loc.F("winget.hidden-count", 1), u.UpdatesStatus, StringComparison.Ordinal);
+        Assert.True(u.HasIgnored);
+
+        s.Settings.Save(s.Settings.Current with { ExperimentalFeatures = false });
+        u.ChooseAllUpgrades();
+        await u.UpgradeChosenAsync();
+        Assert.Empty(w.Upgraded);
+        Assert.Empty(d.Log);
+
+        await u.ShowIgnoredAgainAsync();
+        Assert.Contains(u.Upgrades, r => r.Id == "Demo.Editor");
+        Assert.False(u.HasIgnored);
+    });
+
+    [Theory]
+    [InlineData(0, "ok")]
+    [InlineData(unchecked((int)0x8A150105), "disk-full")]
+    [InlineData(unchecked((int)0x8A15002B), "not-applicable")]
+    [InlineData(1603, "other")]
+    public void Exit_codes_have_a_text_in_both_languages(int code, string key)
+    {
+        Assert.Equal(key, VoltMachyne.Titan.Core.Updates.WingetCodes.KeyOf(code));
+        Assert.True(Loc.Has("it", "winget.code." + key));
+        Assert.True(Loc.Has("en", "winget.code." + key));
+    }
+}

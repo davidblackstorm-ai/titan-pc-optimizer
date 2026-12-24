@@ -297,4 +297,42 @@ public sealed class WindowsWingetClient : IWingetClient
             return null; // winget not installed
         }
     }
+
+    public async Task<int?> UpgradeAsync(string packageId, CancellationToken cancellationToken)
+    {
+        // Only the whitelisted command (exact id, «--interactive»: the installer shows its own window). Not elevated by TITAN.
+        var cmd = OfficialTools.WingetUpgrade(packageId);
+        if (cmd is null)
+        {
+            return null;
+        }
+
+        var psi = new ProcessStartInfo(cmd.FileName, cmd.Arguments + " --disable-interactivity") { UseShellExecute = false, CreateNoWindow = true };
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                // An installer is never stopped half-way: waiting ends (after 2 hours at most), the installer goes on by itself.
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                limit.CancelAfter(TimeSpan.FromHours(2));
+                await p.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+
+            return p.ExitCode;
+        }
+        catch (Win32Exception)
+        {
+            return null; // winget not installed
+        }
+    }
 }

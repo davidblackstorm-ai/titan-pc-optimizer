@@ -1078,19 +1078,42 @@
             <TextBlock Text="{l:Tr utilities.filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox x:Name="UpgradesFilter" Width="260" AutomationProperties.Name="{l:Tr list.filter}" ToolTip="{l:Tr list.filter-hint}" />
           </WrapPanel>
+          <WrapPanel Margin="0,0,0,6" Visibility="{Binding ExperimentalOn, Converter={StaticResource Visible}}">
+            <Button Command="{Binding ChooseAllUpgradesCommand}" Content="{l:Tr winget.choose-all}" AutomationProperties.Name="{l:Tr winget.choose-all}" Margin="0,0,6,0" />
+            <Button Command="{Binding ChooseNoUpgradesCommand}" Content="{l:Tr winget.choose-none}" AutomationProperties.Name="{l:Tr winget.choose-none}" Margin="0,0,6,0" />
+            <Button Command="{Binding InvertChosenUpgradesCommand}" Content="{l:Tr winget.choose-invert}" AutomationProperties.Name="{l:Tr winget.choose-invert}" Margin="0,0,12,0" />
+            <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Button Command="{Binding UpgradeChosenCommand}" Content="{l:Tr winget.upgrade-chosen}" AutomationProperties.Name="{l:Tr winget.upgrade-chosen}" Style="{StaticResource Button.Primary}" Margin="0,0,6,0" />
+            <Button Command="{Binding StopUpgradesCommand}" Content="{l:Tr winget.stop}" AutomationProperties.Name="{l:Tr winget.stop}" Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
+          </WrapPanel>
+          <Button Command="{Binding ShowIgnoredAgainCommand}" Content="{l:Tr winget.show-ignored}" AutomationProperties.Name="{l:Tr winget.show-ignored}" HorizontalAlignment="Left" Margin="0,0,0,6" Visibility="{Binding HasIgnored, Converter={StaticResource Visible}}" />
           <DataGrid l:GridFilter.Text="{Binding Text, ElementName=UpgradesFilter}" ItemsSource="{Binding Upgrades}" AutomationProperties.Name="{l:Tr utilities.winget}" MaxHeight="300">
             <DataGrid.Columns>
+              <DataGridTemplateColumn Header="{l:Tr winget.col-choose}" Width="Auto">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChoose}" HorizontalAlignment="Center" Margin="0"
+                              AutomationProperties.Name="{Binding Name}"
+                              Visibility="{Binding DataContext.ExperimentalOn, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource Visible}}" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="{l:Tr performance.col-name}" Binding="{Binding Name}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTextColumn Header="{l:Tr utilities.version}" Binding="{Binding Version}" Width="Auto" />
               <DataGridTextColumn Header="{l:Tr utilities.available}" Binding="{Binding Available}" Width="Auto" />
-              <DataGridTextColumn Header="{l:Tr winget.col-note}" Binding="{Binding Converter={StaticResource WingetNote}}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
+              <DataGridTextColumn Header="{l:Tr winget.col-note}" Binding="{Binding Package, Converter={StaticResource WingetNote}}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
+              <DataGridTextColumn Header="{l:Tr winget.col-result}" Binding="{Binding Result}" Width="2*" MinWidth="130" ElementStyle="{StaticResource Cell.Wrap}" />
               <DataGridTemplateColumn Header="{l:Tr ui.col-action}" Width="Auto">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
-                    <Button Content="{l:Tr utilities.upgrade}" Margin="0" Padding="8,3" MinHeight="26" AutomationProperties.Name="{l:Tr utilities.upgrade}"
-                            Visibility="{Binding DataContext.ExperimentalOn, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource Visible}}"
-                            Command="{Binding DataContext.UpgradeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                    <StackPanel Orientation="Horizontal">
+                      <Button Content="{l:Tr utilities.upgrade}" Margin="0,0,6,0" Padding="8,3" MinHeight="26" AutomationProperties.Name="{l:Tr utilities.upgrade}"
+                              Visibility="{Binding DataContext.ExperimentalOn, RelativeSource={RelativeSource AncestorType=DataGrid}, Converter={StaticResource Visible}}"
+                              Command="{Binding DataContext.UpgradeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding Package}" />
+                      <Button Content="{l:Tr winget.ignore}" Margin="0" Padding="8,3" MinHeight="26" AutomationProperties.Name="{l:Tr winget.ignore}"
+                              Command="{Binding DataContext.IgnoreUpgradeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                    </StackPanel>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
