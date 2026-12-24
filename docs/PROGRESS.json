@@ -1,12 +1,12 @@
 {
- "updated": "2026-12-24T00:44:28Z",
- "status": "block",
- "statusText": "PRONTO PER L'APPROVAZIONE — versione 1.1.0. Installer PC_OPTIMIZER_PRO_TITAN_SETUP.exe costruito e verificato dal run audit 51473251125, SHA-256 FDB0C368B8732906C6406DA643F9BD3321694A1587EDDFE999825E32A19A5170 (non firmato). Prova Windows completa x64 + ARM64: run 51473188126 verde. Foto di tutte le pagine: run 51473254270 verde, 62 foto in docs/screens. Il committente ha scritto «Ok pubblica», ma la pubblicazione è BLOCCATA: GitHub non permette di creare release né a questa sessione né al lavoro automatico (errore 403). Nessun tag e nessuna bozza creati. L'installer resta come artifact dell'audit.",
+ "updated": "2026-12-24T09:41:53Z",
+ "status": "run",
+ "statusText": "Versione 1.1.0 APPROVATA dal committente. I file sono allegati alla bozza di release v1.1.0 (run 51557806101 verde): PC_OPTIMIZER_PRO_TITAN_SETUP.exe, identico all'installer verificato dall'audit 51473251125, SHA-256 FDB0C368B8732906C6406DA643F9BD3321694A1587EDDFE999825E32A19A5170 (non firmato), più il file .sha256. La bozza non è ancora pubblica: va pubblicata dal sito di GitHub dopo il controllo dei file.",
  "branch": "claude/compassionate-thompson-psimjh",
  "now": [
   "Funzioni 1.1.0 completate stanotte, ognuna con i suoi test: spazio disco per tipo e 100 file più grandi; doppioni con avanzamento, quarantena e cartelle di riferimento; motivo in quarantena; esclusioni in Impostazioni; menu della riga su tutti gli elenchi; programmi con data e cartella; avvio con attività pianificate e ripristino esatto; aggiornamenti WinGet scelti uno per uno (sperimentale).",
   "Fuori dalla 1.1.0, con il motivo scritto nel programma (Impostazioni › Informazioni) e in STATUS.md: punto di ripristino, Modifica/Ripara, impatto all'avvio, chiusura forzata, Smart App Control/BitLocker/aggiornamenti in sospeso, cache dei browser, filtri rapidi, notifiche in Studio Mode.",
-  "Per pubblicare serve un permesso di GitHub che questa sessione non ha: in attesa di decisione."
+  "Installer allegato alla bozza v1.1.0 (run 51557806101). Manca solo «Publish release» sulla bozza."
  ],
  "jobs": [
   [
@@ -97,8 +97,8 @@
    "Installer e consegna",
    "Installer candidato 1.1.0 verificato (installa, avvia, disinstalla conservando la quarantena, nessun avvio automatico). In attesa dell'approvazione delle foto prima della pubblicazione",
    15,
-   95,
-   "block"
+   98,
+   "run"
   ]
  ],
  "ciMinutes": {
@@ -261,7 +261,8 @@
   "windowsX64Arm64": 51473188126,
   "auditInstaller": 51473251125,
   "screens": 51473254270,
-  "releaseTentata": 51475597633
+  "releaseTentata": 51475597633,
+  "releaseUpload": 51557806101
  },
  "sha256": "FDB0C368B8732906C6406DA643F9BD3321694A1587EDDFE999825E32A19A5170",
  "screens": [
