@@ -1196,5 +1196,22 @@
  "files.reference-remove": "Remove",
  "files.reference-added": "“{0}” is now a reference folder: its files are never moved.",
  "files.reference-removed": "“{0}” is no longer a reference folder.",
- "files.all-in-reference": "All the chosen copies are in a reference folder: none is moved."
+ "files.all-in-reference": "All the chosen copies are in a reference folder: none is moved.",
+ "v110.out.title": "Not in this version (1.1.0), and why",
+ "v110.out.restore-point": "Restore point before uninstalling",
+ "v110.out.restore-point.why": "it needs administrator rights and can’t be checked to work every time on a test PC. If you want one, create it from Windows: Settings › System › About › System protection.",
+ "v110.out.modify-repair": "“Modify” and “Repair” for installed programs",
+ "v110.out.modify-repair.why": "not yet checked on enough programs. Use “Modify” in Windows Settings › Apps.",
+ "v110.out.startup-impact": "Startup impact of programs",
+ "v110.out.startup-impact.why": "Windows doesn’t let other programs read it, and TITAN never shows made-up values. You’ll find it in Task Manager › Startup apps.",
+ "v110.out.end-process": "Forcing a program that locks a file to close",
+ "v110.out.end-process.why": "unsaved work could be lost. TITAN tells you which program locks the file: close it yourself.",
+ "v110.out.security-extra": "Smart App Control, BitLocker and pending updates on the Security page",
+ "v110.out.security-extra.why": "some can only be read as administrator and can’t be checked reliably. You’ll find them in Windows Security and Windows Update.",
+ "v110.out.browser-cache": "Browser cache cleanup",
+ "v110.out.browser-cache.why": "for safety TITAN doesn’t touch browser data (cache, history, cookies, passwords). Use the browser’s own cleanup.",
+ "v110.out.filter-chips": "Quick filters by type, size and age, and saved columns",
+ "v110.out.filter-chips.why": "postponed: for now there’s the name and path filter and sorting on every column.",
+ "v110.out.studio-notifications": "Silencing notifications in Studio Mode",
+ "v110.out.studio-notifications.why": "postponed: use Windows’ “Do not disturb” (Settings › System › Notifications)."
 }

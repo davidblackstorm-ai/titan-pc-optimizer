@@ -97,3 +97,6 @@ RestoreHealth
 controller
 wav
 WinGet
+BitLocker
+Smart
+Control

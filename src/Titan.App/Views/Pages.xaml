@@ -1553,6 +1553,14 @@
         <StackPanel>
           <TextBlock Text="{Binding AboutText}" Style="{StaticResource Text.Body}" />
           <TextBlock Text="{Binding WarrantyText}" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
+          <TextBlock Text="{l:Tr v110.out.title}" Style="{StaticResource Text.H2}" Margin="0,12,0,4" />
+          <ItemsControl ItemsSource="{Binding LeftOut}" Focusable="False" AutomationProperties.Name="{l:Tr v110.out.title}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <WrapPanel Margin="0,8,0,0">
             <Button Command="{Binding ReportIssueCommand}" Content="{l:Tr settings.report-issue}" AutomationProperties.Name="{l:Tr settings.report-issue}" />
             <TextBlock Text="{Binding IssuesUrl}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,8" />

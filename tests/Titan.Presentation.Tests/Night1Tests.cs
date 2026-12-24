@@ -392,3 +392,24 @@ public sealed class Night2ReferenceTests
         Assert.Equal([@"C:\U\Refx\c", @"C:\U\o\d"], plan.Actions.Select(a => a.Target));
     }
 }
+
+public sealed class Night2LeftOutTests
+{
+    [Theory]
+    [InlineData("it")]
+    [InlineData("en")]
+    public void Every_feature_left_out_of_1_1_0_has_a_reason_in_both_languages(string lang)
+    {
+        foreach (var k in SettingsViewModel.LeftOutKeys)
+        {
+            Assert.True(Loc.Has(lang, "v110.out." + k), k);
+            Assert.True(Loc.Has(lang, "v110.out." + k + ".why"), k);
+        }
+
+        Loc.Instance.Language = lang;
+        var s = DemoServices.Create(new ScriptedDialogService(), null, AppMode.Advanced);
+        var settings = (SettingsViewModel)new ShellViewModel(s).Pages["settings"];
+        Assert.Equal(SettingsViewModel.LeftOutKeys.Length, settings.LeftOut.Count);
+        Assert.DoesNotContain(settings.LeftOut, t => t.Contains('⟦', StringComparison.Ordinal));
+    }
+}

@@ -1196,5 +1196,22 @@
  "files.reference-remove": "Togli",
  "files.reference-added": "«{0}» è ora una cartella di riferimento: i suoi file non vengono mai spostati.",
  "files.reference-removed": "«{0}» non è più una cartella di riferimento.",
- "files.all-in-reference": "Tutte le copie scelte sono in una cartella di riferimento: nessuna viene spostata."
+ "files.all-in-reference": "Tutte le copie scelte sono in una cartella di riferimento: nessuna viene spostata.",
+ "v110.out.title": "Non in questa versione (1.1.0), e perché",
+ "v110.out.restore-point": "Punto di ripristino prima di disinstallare",
+ "v110.out.restore-point.why": "servono i permessi di amministratore e su un PC di prova non si può verificare che funzioni sempre. Se lo vuoi, crealo da Windows: Impostazioni › Sistema › Informazioni › Protezione del sistema.",
+ "v110.out.modify-repair": "«Modifica» e «Ripara» dei programmi installati",
+ "v110.out.modify-repair.why": "non ancora verificati su abbastanza programmi. Usa «Modifica» in Impostazioni di Windows › App.",
+ "v110.out.startup-impact": "Impatto dei programmi all’avvio",
+ "v110.out.startup-impact.why": "Windows non lo rende leggibile ad altri programmi, e TITAN non mostra valori inventati. Lo trovi in Gestione attività › App di avvio.",
+ "v110.out.end-process": "Chiudere a forza un programma che blocca un file",
+ "v110.out.end-process.why": "si possono perdere lavori non salvati. TITAN ti dice quale programma blocca il file: chiudilo tu.",
+ "v110.out.security-extra": "Smart App Control, BitLocker e aggiornamenti in sospeso nella pagina Sicurezza",
+ "v110.out.security-extra.why": "alcuni si leggono solo da amministratore e non si possono verificare in modo affidabile. Li trovi in Sicurezza di Windows e in Windows Update.",
+ "v110.out.browser-cache": "Pulizia della cache dei browser",
+ "v110.out.browser-cache.why": "per sicurezza TITAN non tocca i dati dei browser (cache, cronologia, cookie, password). Usa la pulizia del browser stesso.",
+ "v110.out.filter-chips": "Filtri rapidi per tipo, dimensione ed età e colonne salvate",
+ "v110.out.filter-chips.why": "rimandati: per ora c’è il filtro per nome e percorso e l’ordinamento su ogni colonna.",
+ "v110.out.studio-notifications": "Silenziare le notifiche in Studio Mode",
+ "v110.out.studio-notifications.why": "rimandato: usa «Non disturbare» di Windows (Impostazioni › Sistema › Notifiche)."
 }

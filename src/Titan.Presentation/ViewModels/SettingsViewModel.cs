@@ -217,6 +217,12 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string AboutText => Loc.F("settings.about", S.AppVersion);
 
+    /// <summary>Keys of what version 1.1.0 leaves out on purpose, each shown with its reason (<c>v110.out.KEY</c> and <c>.why</c>).</summary>
+    public static readonly string[] LeftOutKeys = ["restore-point", "modify-repair", "startup-impact", "end-process", "security-extra", "browser-cache", "filter-chips", "studio-notifications"];
+
+    /// <summary>«Non in questa versione»: what was planned and is not there, and why, in plain words.</summary>
+    public IReadOnlyList<string> LeftOut => LeftOutKeys.Select(k => Loc.T("v110.out." + k) + " — " + Loc.T("v110.out." + k + ".why")).ToList();
+
     /// <summary>MIT licence, "AS IS": the same words as the installer's licence page.</summary>
     public string WarrantyText => Loc.T("settings.warranty");
 
