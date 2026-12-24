@@ -2,9 +2,15 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [SemVer](https://semver.org/lang/it/).
 
-## [1.1.0] - candidato, non pubblicato
+## [1.1.0] - 2026-12-24
 
 ### Aggiunto
+- Spazio disco: scheda «Per tipo», i 100 file più grandi, avanzamento dal vivo; menu della riga anche su cartelle, programmi e processi (mostra, copia percorso e nome, Proprietà).
+- Doppioni: avanzamento, spostamento in quarantena delle copie scelte, cartelle di riferimento i cui file non vengono mai spostati.
+- Quarantena: colonna «Perché»; esclusioni modificabili in Impostazioni; programmi installati con data e «Apri cartella».
+- Programmi all'avvio: anche le attività pianificate all'accesso (solo il loro interruttore, mai cancellate) e la colonna «Dove»; riattivare rimette esattamente lo stato di prima.
+- Aggiornamenti WinGet (sperimentale): scelta multipla, uno alla volta con «Ferma», esito spiegato in italiano, «Non mostrare più».
+- Impostazioni › Informazioni: elenco delle funzioni rimaste fuori dalla 1.1.0, con il motivo.
 - Cronologia con «Annulla» per ogni modifica reversibile: quarantena (pulizia, file, plugin VST), programmi all’avvio, rinomina, Studio Mode (piano energetico e porte USB).
 - Selezione multipla con azioni di gruppo (avvio, plugin VST, file grandi, duplicati, quarantena) e filtro di ricerca negli elenchi.
 - Gestione VST: dettagli completi, suggerimenti (stesso plugin in più formati, copie, cartelle sovrapposte), rimozione di gruppo in quarantena tutto-o-niente; ARC e plugin protetti sempre esclusi.
